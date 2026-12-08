@@ -1,0 +1,34 @@
+{
+  "model": "opus",
+  "allowManagedHooksOnly": true,
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": false,
+    "allowUnsandboxedCommands": false,
+    "enableWeakerNestedSandbox": true,
+    "excludedCommands": ["orca", "orca *"],
+    "network": {
+      "strictAllowlist": true,
+      "allowedDomains": []
+    },
+    "filesystem": {
+      "denyRead": [
+        "/workspace/**/.env",
+        "/workspace/**/.env.*",
+        "/workspace/**/*.pem",
+        "/workspace/**/*.key",
+        "/workspace/**/*credential*",
+        "/workspace/**/*secret*"
+      ]
+    },
+    "credentials": {
+      "envVars": [
+        { "name": "GITHUB_MCP_PAT", "mode": "deny" },
+        { "name": "GITHUB_PERSONAL_ACCESS_TOKEN", "mode": "deny" },
+        { "name": "ANTHROPIC_API_KEY", "mode": "deny" },
+        { "name": "ANTIGRAVITY_API_KEY", "mode": "deny" },
+        { "name": "GH_TOKEN", "mode": "deny" }
+      ]
+    }
+  }
+}

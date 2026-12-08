@@ -1,0 +1,8 @@
+# ログイン情報とログイン状態（storage_state・スクリーンショット）は git に入れない
+secrets/
+state/
+# 個人環境のパスやローカル専用の設定を含むので公開しない
+mcp_config.json
+.claude/settings.local.json
+.venv/
+__pycache__/

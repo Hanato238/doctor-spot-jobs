@@ -1,0 +1,250 @@
+{
+  "mcpServers": {
+    "filesystem": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem"
+      ],
+      "env": {}
+    },
+    "memory": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-memory"
+      ],
+      "env": {}
+    },
+    "sequential-thinking": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-sequential-thinking"
+      ],
+      "env": {}
+    },
+    "fetch": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "mcp-server-fetch"
+      ],
+      "env": {}
+    },
+    "git": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "mcp-server-git"
+      ],
+      "env": {}
+    },
+    "agy-bridge": {
+      "type": "stdio",
+      "command": "env",
+      "args": [
+        "-i",
+        "HOME=/home/node",
+        "PATH=/usr/local/bin:/usr/bin:/bin",
+        "ANTIGRAVITY_API_KEY=${ANTIGRAVITY_API_KEY}",
+        "AGY_MAX_OUTPUT_CHARS=8000",
+        "AGY_SANDBOX=true",
+        "npx",
+        "-y",
+        "agy-bridge"
+      ],
+      "timeout": 600000
+    },
+    "todoist": {
+      "type": "stdio",
+      "command": "todoist-mcp",
+      "args": [],
+      "env": {
+        "TODOIST_API_TOKEN": "${TODOIST_API_KEY}"
+      }
+    },
+    "huggingface": {
+      "type": "http",
+      "url": "https://huggingface.co/mcp?login",
+      "env": {}
+    },
+    "perplexity": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@perplexity-ai/mcp-server"
+      ],
+      "env": {
+        "PERPLEXITY_API_KEY": "${PERPLEXITY_API_KEY}"
+      }
+    },
+    "serena": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "git+https://github.com/oraios/serena",
+        "serena-mcp-server",
+        "--port",
+        "32123"
+      ],
+      "env": {}
+    },
+    "openevidence": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "openevidence-mcp"
+      ],
+      "env": {}
+    },
+    "playwright": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@latest"
+      ],
+      "env": {}
+    },
+    "browser": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@browsermcp/mcp@latest"
+      ],
+      "env": {}
+    },
+    "desktop-commander": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@wonderwhy-er/desktop-commander"
+      ],
+      "env": {}
+    },
+    "github": {
+      "type": "stdio",
+      "command": "github-mcp-server",
+      "args": [
+        "stdio"
+      ],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_MCP_PAT}",
+        "GITHUB_TOOLS": "issue_read,list_issues,search_issues,issue_write,add_issue_comment,search_repositories"
+      }
+    },
+    "aws-iam": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "awslabs.iam-mcp-server@latest"
+      ],
+      "env": {}
+    },
+    "amazon-seller": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "amazon-sp-api-mcp-server"
+      ],
+      "env": {}
+    },
+    "keepa": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "keepa-mcp-server"
+      ],
+      "env": {
+        "KEEPA_API_KEY": "${KEEPA_API_KEY}"
+      }
+    },
+    "google_workspace": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "workspace-mcp"
+      ],
+      "env": {
+        "GOOGLE_OAUTH_CLIENT_ID": "${GWS_MCP_CLIENT_ID}",
+        "GOOGLE_OAUTH_CLIENT_SECRET": "${GWS_MCP_CLIENT_SECRET}",
+        "OAUTHLIB_INSECURE_TRANSPORT": "1"
+      }
+    },
+    "google-maps": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@googlemaps/code-assist-mcp@latest"
+      ],
+      "env": {}
+    },
+    "observability": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@google-cloud/observability-mcp"
+      ],
+      "env": {}
+    },
+    "clasp": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@google/clasp",
+        "mcp"
+      ]
+    },
+    "raindrop": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@adeze/raindrop-mcp@latest"
+      ],
+      "env": {
+        "RAINDROP_ACCESS_TOKEN": "${RAINDROP_ACCESS_TOKEN}"
+      }
+    },
+    "markitdown": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "markitdown-mcp"
+      ],
+      "env": {}
+    },
+    "notebooklm-mcp": {
+      "type": "stdio",
+      "command": "notebooklm-mcp",
+      "args": [],
+      "env": {}
+    },
+    "drawio": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@drawio/mcp"
+      ],
+      "env": {}
+    },
+    "figma": {
+      "type": "http",
+      "url": "https://mcp.figma.com/mcp",
+      "env": {}
+    }
+  }
+}

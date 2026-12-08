@@ -1,0 +1,12 @@
+{
+  "enabledMcpjsonServers": [
+    "filesystem",
+    "memory",
+    "sequential-thinking",
+    "fetch",
+    "git",
+    "github",
+    "todoist",
+    "google_workspace"
+  ]
+}

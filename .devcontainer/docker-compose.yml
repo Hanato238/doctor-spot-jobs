@@ -1,0 +1,61 @@
+# create-project で生成（modules: gws, python, context7）。
+# Claude Code 用 devcontainer の雛形（.container/template/）。create-project がこれを元に生成する。
+# 共通部分（ports・seccomp・claude-home・共通プラグイン・CLAUDE.md・hook・agy 設定・共通 env）は
+# .container/base.yml にあり、ここでは extends して差分だけ書く。プロジェクトは workspace 直下（.container/ の兄弟）に置くこと。
+# name と container_name は `llm` 関数が (Get-Item .).Name（ディレクトリ名）で参照するので、ディレクトリ名に合わせる。
+#
+# 追加のツールは dockerfile_inline に書く。中の $ は compose の変数展開を避けるため $$ にする。
+# COPY でリポジトリ内のファイルを使うときは context: .. にする（COPY のパスはリポジトリ直下から書く）。
+#
+# API キー: environment: に名前だけ書くと、ホストの環境変数の値がコンテナに入る（ホストに無い名前は入らない）。
+# 値はコンテナ作成時に固定されるので、ホストで変えたら `llm -Rebuild`。値は docker inspect で見えるので、
+# このコンテナで本当に使うものだけにすること。
+
+name: doctor-spot-jobs
+
+services:
+  node:
+    extends:
+      file: ../../.container/base.yml
+      service: node
+    container_name: doctor-spot-jobs
+    build:
+      context: .
+      dockerfile_inline: |
+        ARG BASE_IMAGE
+        FROM $${BASE_IMAGE}
+        USER root
+        # gws (Google Workspace CLI)
+        RUN npm install -g @googleworkspace/cli
+
+        # Python（uv 管理）
+        ENV UV_PYTHON_INSTALL_DIR=/opt/uv-python
+        RUN uv python install && chmod -R a+rX /opt/uv-python
+        USER node
+    volumes:
+      - ..:/workspace:cached
+      - .:/workspace/.devcontainer:ro
+      - ../.mcp.json:/workspace/.mcp.json:ro
+      # プロジェクト固有の managed settings（権限・sandbox。ユーザー・プロジェクト設定では緩められない）。
+      # 共通のプラグイン・hook は base.yml が managed-settings.d/ に重ねる。変えたら再起動だけで反映される。
+      - ./managed-settings.json:/etc/claude-code/managed-settings.json:ro
+      - ${USERPROFILE}/.config/gws/client_secret.json:/home/node/.config/gws/client_secret.json:ro
+    environment:
+      # 検索 / Web
+      - CONTEXT7_API_KEY             # context7 MCP
+      # 開発 / VCS
+      - GITHUB_TOKEN
+      - GH_TOKEN=${GITHUB_MCP_PAT}   # gh（Orca のタスク表示）。github MCP と同じ PAT
+      - GITHUB_MCP_PAT               # github MCP
+      # Google / Cloud
+      - GWS_MCP_CLIENT_ID            # google_workspace MCP
+      - GWS_MCP_CLIENT_SECRET        # google_workspace MCP
+      # 生産性 / コマース
+      - TODOIST_API_KEY              # todoist MCP
+
+# extends ではトップレベルの volumes が継承されないため必須。
+volumes:
+  claude-home:
+  gemini-home:
+  orca-home:
+  orca-remote:
