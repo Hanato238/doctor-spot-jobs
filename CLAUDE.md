@@ -7,10 +7,11 @@ Python の CLI `spotjobs`。`uv run python -m spotjobs run` を 1 回実行す�
 1. **login**：対象サイトにログインする。
 2. **fetch**：案件の一覧と詳細ページを取得する。
 3. **extract**：Claude API で、ページ本文を決まった形の JSON に変換する。
-4. **score**：必須条件と加点条件で判定する。
+4. **score**：必須条件で受けられない案件を足切りし、優先業務などを加点する。
 5. **sink**：結果をコンテナ内の `output/` に JSON と CSV で書き出す。
+6. **plan**：`jobs.json` 全件から勤務日程を最適化し、`output/plan.json`・`output/plan.csv` に書く。`python -m spotjobs plan` で巡回せずに作り直せる。
 
-`--dry-run` を付けると、ファイルには書かず標準出力に表示する。
+`--dry-run` を付けると、ファイルには書かず標準出力に `{"records": [...], "plan": {...}}` を表示する。
 
 ## 技術スタック（create-project で選んだもの）
 - **python**：uv で管理する。依存は `uv add` で追加する（playwright、anthropic、python-dotenv）。JSON と CSV は標準ライブラリの `json`・`csv` で書く。
@@ -31,14 +32,15 @@ Python の CLI `spotjobs`。`uv run python -m spotjobs run` を 1 回実行す�
   - `search_urls[]`、`list_item_selector`、`detail_link_selector`、`next_page_selector`（任意。次ページへのリンク。空なら 1 ページだけ）、`max_pages`、`min_interval_sec`
 
   サイトを追加するときは、ここに 1 件追記し、`secrets/credentials.env` に 2 行足すだけで済むようにする。
-- `config/criteria.json`：判定の条件。各条件に `mode`（`"required"` か `"bonus"`）と `weight` を持たせる。
-  - `availability`：`weekdays`、`time_ranges`、`available_dates`、`ng_dates`。勤務できる日はここだけで管理し、カレンダーとは連携しない。
-  - `work_types`：日勤、当直、宅直
-  - `pay`：`min_hourly`、`min_daily`、`transport_required`
-  - `location`：`areas[]`、`max_travel_min`
-  - `specialties`：可とする科と NG の科
-  - `duties`：可とする業務と NG の業務、`max_patients`、`ambulance_max`、`sleep_expected`
-  - `ng_keywords[]`、`ng_facilities[]`、`score_threshold`
+- `config/criteria.json`：足切りの条件と plan の設定。各条件に `mode`（`"required"` か `"bonus"`）と `weight` を持たせる。値が null・空の条件は判定しない（不明も出さない）。公開リポジトリにそのままコミットしてよい（本人確認済み）。
+  - `availability`：`weekdays`（mon〜sun）、`holidays`（true なら祝日は曜日に関係なく可。jpholiday が無ければ祝日判定はしない）、`time_ranges`（空なら制限なし）、`available_dates`、`ng_dates`（本業の当直明けなどを本人が書く）。カレンダーとは連携しない。
+  - `work_types`：`allowed`（day=日勤、night_duty=当直、home_call=宅直）
+  - `pay`：`min_hourly`、`min_daily`、`ng_hourly_at_or_below`（実質時給がこの額「以下」なら足切り。8000 なら 8000 円ちょうども不可。実質時給は `hourly_pay`、無ければ `daily_pay` ÷ 勤務時間。日またぎは翌日まで、休憩は引かない。求められなければ不明で足切りしない）、`transport_required`
+  - `location`：`areas[]`（`area` に部分一致）、`max_travel_min`
+  - `specialties`：`allowed`・`ng`、`ng_requires_specialist`（専門医資格が必要な案件を落とす）
+  - `duties`：`preferred`（当たれば `weight` を加点）、`allowed`・`ng`、`max_patients`、`ambulance_max`、`sleep_expected`
+  - `ng_keywords.values[]`、`ng_facilities.values[]`、`score_threshold`
+  - `planning`：`facility_penalty_yen`、`known_facilities[]`（既に勤務している施設。数に入れない）、`min_gap_same_city_min`、`min_gap_other_min`、`preferred_bonus_yen`（優先業務の案件を、給与にこの額を足したものとして比べる。出力の pay は実際の給与のまま。0 で無効）
 - `config/app.json`：`output_dir`（既定 `output`）、`csv_columns[]`（列の順番）、`chromium_path`、`headless`、`llm_model`
 - `secrets/credentials.env`：ログイン ID とパスワード。gitignore の対象にする。python-dotenv で読む。
 - `output/`：出力の JSON と CSV。個人の勤務条件が分かるので gitignore の対象にする。
@@ -48,7 +50,12 @@ Python の CLI `spotjobs`。`uv run python -m spotjobs run` を 1 回実行す�
 - **login**：まず `state/<site>.json` の storage_state を使う。`logged_in_selector` が見つからないときだけ、ID とパスワードを自動入力する。失敗したら、スクリーンショットを `state/` に残してそのサイトを飛ばす。
 - **fetch**：ページを開く間隔は `min_interval_sec` 以上あける。取得済みの URL は飛ばす。
 - **extract**：出力の形（日時、勤務形態、報酬、場所、診療科、業務、患者数、救急車、寝当直度、本文の根拠）をスキーマで固定する。読み取れない項目は null にする。
-- **score**：外部に依存しない純関数にする。返り値は（通過したか、スコア、理由のリスト）。単体テストを必ず書く。
+- **score**：外部に依存しない純関数にする。返り値は（通過したか、スコア、理由のリスト）。役割は足切りで、passed は足切りを通ったか。判定に使わない項目の不明は理由に出さない。単体テストを必ず書く。
+- **plan**（`plan.py`、純関数）：passed の案件のうち今日以降で日付・時刻・給与（`daily_pay`、無ければ時給 × 時間）が揃うものから、勤務の組み合わせを選ぶ。
+  - 目的関数：（給与合計 + `preferred_bonus_yen` × 優先業務の勤務数）− `facility_penalty_yen` ×（選んだ施設のうち `known_facilities` に無いものの数。期間全体で数える）。新しい施設は給与が 2 万円以上増えるときだけ増やす。
+  - 制約：全期間で時間帯が重ならない（end <= start は翌日までの当直）。別施設の間は同じ区市（`city`）で 30 分、それ以外で 60 分あける。同じ施設は間隔不要。
+  - 解法：使う施設集合を決めて重み付き区間スケジューリング（DP）で解き、施設の追加・削除・入れ替えの局所探索で改善が止まるまで回す（厳密解ではない）。
+  - 出力：`plan.json`（型を保つ）と `plan.csv`（BOM 付き UTF-8、1 行 1 勤務、日付順。列は date, start, end, facility, city, pay, url, preferred, new_facility）。`plan.json` の各勤務にも `preferred`（優先業務か）を出す。
 - **sink**：書き出す先を差し替えられるように、`Sink` の小さなインターフェースにする。今は `JsonSink` と `CsvSink` を実装する。後で GAS の Web アプリに同じ JSON を POST する `GasSink` などを足せるようにする。
   - **正本は `output/jobs.json`**：全件の累積。案件 URL を主キーにし、既にある案件は更新、無ければ追加する。次の実行では、ここから前回までの結果を読む。形は次のとおり。
     ```json

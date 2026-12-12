@@ -2,7 +2,7 @@ import csv
 import json
 import re
 
-from spotjobs.sink import CsvSink, JsonSink, StdoutSink, fetched_urls, load_jobs
+from spotjobs.sink import PLAN_COLUMNS, CsvSink, JsonSink, StdoutSink, fetched_urls, load_jobs, write_plan
 
 COLS = ["url", "site", "passed", "score", "date", "work_type", "pay", "location", "specialties", "reasons"]
 
@@ -70,3 +70,27 @@ def test_column_order_and_none(tmp_path):
 def test_stdout(capsys):
     StdoutSink().write([job("u1", 1, True)])
     assert "u1" in capsys.readouterr().out
+
+
+PLAN = {"today": "2027-01-01", "total_pay": 70000, "new_facility_count": 1, "new_facilities": ["新規"],
+        "objective": 50000, "days": [
+            {"date": "2027-01-02", "pay": 70000, "urls": ["u1", "u2"], "shifts": [
+                {"url": "u1", "facility": "既存, 病院", "city": "北区", "start": "09:00", "end": "12:00",
+                 "pay": 30000, "preferred": True, "new_facility": False},
+                {"url": "u2", "facility": "新規", "city": None, "start": "13:00", "end": "17:00",
+                 "pay": 40000, "preferred": False, "new_facility": True}]}]}
+
+
+def test_write_plan(tmp_path):
+    write_plan(tmp_path, PLAN)
+    raw = (tmp_path / "plan.json").read_bytes()
+    assert not raw.startswith(b"\xef\xbb\xbf")
+    doc = json.loads(raw)
+    assert doc["schema_version"] == 1 and re.search(r"\+09:00$", doc["generated_at"])
+    assert doc["total_pay"] == 70000 and doc["days"][0]["shifts"][1]["city"] is None
+    assert doc["days"][0]["shifts"][0]["new_facility"] is False
+    rows = read(tmp_path / "plan.csv")
+    assert rows[0] == PLAN_COLUMNS == ["date", "start", "end", "facility", "city", "pay", "preferred", "url", "new_facility"]
+    assert rows[1] == ["2027-01-02", "09:00", "12:00", "既存, 病院", "北区", "30000", "True", "u1", "False"]
+    assert rows[2][4] == "" and rows[2][8] == "True"
+    assert not list(tmp_path.glob("*.tmp"))

@@ -166,3 +166,108 @@ def test_shipped_config_is_valid_and_usable():
     assert [s["id"] for s in sites["sites"]] == ["mrt", "m3career"]
     passed, _, _ = score(JOB, crit)
     assert isinstance(passed, bool)
+
+
+# --- ユーザーの実条件に合わせた足切り ---
+
+from spotjobs import score as score_mod  # noqa: E402
+
+
+def test_holiday_allows_any_weekday(monkeypatch):
+    thu = {"date": "2027-01-14"}  # 木曜
+    monkeypatch.setattr(score_mod, "_is_holiday", lambda d: d.isoformat() == "2027-01-14")
+    assert run(thu)[0] is False  # holidays 未設定なら曜日で落ちる
+    assert run(thu, availability__holidays=True)[0] is True
+    assert run({"date": "2027-01-15"}, availability__holidays=True)[0] is False  # 金曜・祝日でない
+    # 祝日でも ng_dates は NG
+    assert run(thu, availability__holidays=True, availability__ng_dates=["2027-01-14"])[0] is False
+
+
+def test_holiday_without_jpholiday_is_normal_day(monkeypatch, caplog):
+    import builtins
+
+    real_import = builtins.__import__
+
+    def fake_import(name, *a, **kw):
+        if name == "jpholiday":
+            raise ImportError(name)
+        return real_import(name, *a, **kw)
+
+    monkeypatch.setattr(builtins, "__import__", fake_import)
+    monkeypatch.setattr(score_mod, "_holiday_warned", False)
+    from datetime import date
+
+    assert score_mod._is_holiday(date(2027, 1, 1)) is False
+    assert score_mod._is_holiday(date(2027, 1, 1)) is False
+    assert len([r for r in caplog.records if "jpholiday" in r.getMessage()]) == 1
+
+
+def test_empty_time_ranges_means_no_limit():
+    passed, _, reasons = run({"start_time": "17:00", "end_time": "09:00"}, availability__time_ranges=[])
+    assert passed is True
+    assert not [r for r in reasons if r["criterion"] == "availability"]
+
+
+def test_null_conditions_are_not_judged():
+    _, _, reasons = run({"hourly_pay": None, "daily_pay": 10, "travel_min": None},
+                        pay__min_hourly=None, pay__min_daily=None, location__max_travel_min=None)
+    assert not [r for r in reasons if r["criterion"] == "pay"]
+    assert not [r for r in reasons if r["criterion"] == "location" and r["kind"] == "unknown"]
+
+
+def test_daily_pay_known_suppresses_hourly_unknown():
+    passed, _, reasons = run({"hourly_pay": None, "daily_pay": 72000})
+    assert passed is True
+    assert not [r for r in reasons if r["criterion"] == "pay"]
+
+
+def test_requires_specialist_is_ng():
+    assert run({"requires_specialist": True})[0] is True  # 設定が無ければ見ない
+    passed, _, reasons = run({"requires_specialist": True}, specialties__mode="required",
+                             specialties__ng_requires_specialist=True)
+    assert passed is False
+    assert kinds(reasons, "required_ng")[0]["criterion"] == "specialties"
+    for v in (False, None):
+        passed, _, reasons = run({"requires_specialist": v}, specialties__mode="required",
+                                 specialties__ng_requires_specialist=True)
+        assert passed is True and not [r for r in reasons if r["criterion"] == "specialties"]
+
+
+def test_preferred_duties_add_weight_in_required_mode():
+    crit = {"duties": {"mode": "required", "weight": 3, "preferred": ["救急", "コンタクト"],
+                       "allowed": [], "ng": []}, "score_threshold": 0}
+    passed, sc, reasons = score({**JOB, "duties": ["救急外来"]}, crit)
+    assert (passed, sc) == (True, 3)
+    assert "救急" in kinds(reasons, "bonus")[0]["detail"]
+    assert score({**JOB, "duties": ["コンタクトレンズ診療"]}, crit)[1] == 3
+    passed, sc, reasons = score({**JOB, "duties": ["外来"]}, crit)
+    assert (passed, sc, reasons) == (True, 0, [])
+    assert score({**JOB, "duties": None}, crit) == (True, 0, [])  # 不明も出さない
+    crit["duties"]["weight"] = 5
+    assert score({**JOB, "duties": ["救急外来"]}, crit)[1] == 5
+
+
+def test_preferred_duties_in_bonus_mode_require_hit():
+    _, sc, _ = run({"duties": ["外来"]}, duties__preferred=["救急"])
+    assert sc == 6  # 外来だけでは duties の加点なし
+    _, sc, _ = run({"duties": ["外来", "救急"]}, duties__preferred=["救急"])
+    assert sc == 10
+
+
+def test_shipped_criteria_matches_user_conditions(monkeypatch):
+    root = Path(__file__).resolve().parent.parent / "config"
+    crit = json.loads((root / "criteria.json").read_text(encoding="utf-8"))
+    monkeypatch.setattr(score_mod, "_is_holiday", lambda d: False)
+    base = {**JOB, "date": "2027-01-09", "area": "東京都北区", "duties": ["外来"],
+            "specialties": ["皮膚科"], "hourly_pay": 9000, "daily_pay": None, "requires_specialist": None}
+    passed, sc, reasons = score(base, crit)
+    assert (passed, sc) == (True, 0) and not kinds(reasons, "required_ng")
+    assert score({**base, "date": "2027-01-14"}, crit)[0] is False  # 木曜
+    assert score({**base, "work_type": "home_call"}, crit)[0] is False
+    assert score({**base, "work_type": "night_duty", "start_time": "17:00", "end_time": "09:00"}, crit)[0] is True
+    assert score({**base, "area": "千葉県"}, crit)[0] is False
+    assert score({**base, "hourly_pay": 8000}, crit)[0] is False  # 8,000 円以下は足切り
+    assert score({**base, "requires_specialist": True}, crit)[0] is False
+    assert score({**base, "duties": ["上部内視鏡"]}, crit)[1] == 3
+    monkeypatch.setattr(score_mod, "_is_holiday", lambda d: True)
+    assert score({**base, "date": "2027-01-14"}, crit)[0] is True  # 祝日の木曜

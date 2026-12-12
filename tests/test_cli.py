@@ -8,7 +8,8 @@ from spotjobs import browser, cli, extract
 
 SECRET_ID, SECRET_PW = "doc-id-7731", "pw-S3cr3t!x"
 
-EXTRACTED = {"date": "2026-12-19", "start_time": "09:00", "end_time": "17:00", "work_type": "day",
+# 2099-01-03 は土曜（plan の対象を今日以降に限るため、遠い先の日付にする）
+EXTRACTED = {"date": "2099-01-03", "start_time": "09:00", "end_time": "17:00", "work_type": "day",
              "hourly_pay": 12000, "daily_pay": None, "transport_provided": True, "facility_name": "架空病院",
              "area": "東京都", "travel_min": 30, "specialties": ["内科"], "duties": ["外来"],
              "patient_count": 20, "ambulance_per_month": 0, "sleep_expected": None, "evidence": "外来"}
@@ -84,8 +85,10 @@ def test_dry_run_prints_and_writes_nothing(tmp_path, fake_browser, capsys):
                    "--env-file", env_file(tmp_path), "run", "--dry-run", "--site", "mrt"])
     assert rc == 0
     out = capsys.readouterr()
-    records = json.loads(out.out)
+    doc = json.loads(out.out)
+    records = doc["records"]
     assert [r["url"] for r in records] == ["https://ex.test/job/1"]
+    assert doc["plan"]["days"][0]["urls"] == ["https://ex.test/job/1"]
     r = records[0]
     assert r["site"] == "mrt" and isinstance(r["score"], int) and isinstance(r["passed"], bool)
     assert r["fetched_at"].endswith("+09:00") and isinstance(r["reasons"], list)
@@ -103,6 +106,9 @@ def test_run_writes_json_and_csv(tmp_path, fake_browser, capsys):
     doc = json.loads((tmp_path / "out" / "jobs.json").read_text(encoding="utf-8"))
     assert [j["url"] for j in doc["jobs"]] == ["https://ex.test/job/1"]
     assert (tmp_path / "out" / "jobs.csv").exists() and (tmp_path / "out" / "passed.csv").exists()
+    plan_doc = json.loads((tmp_path / "out" / "plan.json").read_text(encoding="utf-8"))
+    assert plan_doc["total_pay"] == 96000  # 時給 12000 円 x 8 時間
+    assert (tmp_path / "out" / "plan.csv").exists()
     for f in (tmp_path / "out").iterdir():
         text = f.read_text(encoding="utf-8-sig")
         assert SECRET_ID not in text and SECRET_PW not in text
@@ -136,3 +142,19 @@ def test_login_command_unconfigured(tmp_path, fake_browser, capsys):
     cfg = make_config(tmp_path, configured=False)
     rc = cli.main(["--config-dir", str(cfg), "--env-file", "", "login", "mrt"])
     assert rc == 1 and capsys.readouterr().out.strip() == "login failed: mrt"
+
+
+def test_plan_command_rebuilds_without_browser(tmp_path, fake_browser, capsys):
+    cfg = make_config(tmp_path)
+    cli.main(["--config-dir", str(cfg), "--state-dir", str(tmp_path / "state"),
+              "--env-file", env_file(tmp_path), "run", "--site", "mrt"])
+    (tmp_path / "out" / "plan.json").unlink()
+    launches = fake_browser["launch"]
+    capsys.readouterr()
+    assert cli.main(["--config-dir", str(cfg), "--env-file", "", "plan", "--dry-run"]) == 0
+    out = capsys.readouterr()
+    assert json.loads(out.out)["total_pay"] == 96000 and "plan_shifts=1" in out.err
+    assert not (tmp_path / "out" / "plan.json").exists()
+    assert cli.main(["--config-dir", str(cfg), "--env-file", "", "plan"]) == 0
+    assert (tmp_path / "out" / "plan.json").exists() and (tmp_path / "out" / "plan.csv").exists()
+    assert fake_browser["launch"] == launches

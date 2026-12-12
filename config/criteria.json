@@ -2,10 +2,11 @@
   "availability": {
     "mode": "required",
     "weight": 0,
-    "weekdays": ["sat", "sun"],
-    "time_ranges": [{"start": "08:00", "end": "20:00"}],
+    "weekdays": ["mon", "tue", "wed", "sat", "sun"],
+    "holidays": true,
+    "time_ranges": [],
     "available_dates": [],
-    "ng_dates": ["2027-01-01", "2027-01-02", "2027-01-03"]
+    "ng_dates": []
   },
   "work_types": {
     "mode": "required",
@@ -15,40 +16,50 @@
   "pay": {
     "mode": "required",
     "weight": 0,
-    "min_hourly": 8000,
-    "min_daily": 60000,
+    "min_hourly": null,
+    "min_daily": null,
+    "ng_hourly_at_or_below": 8000,
     "transport_required": false
   },
   "location": {
-    "mode": "bonus",
-    "weight": 3,
+    "mode": "required",
+    "weight": 0,
     "areas": ["東京都", "神奈川県"],
-    "max_travel_min": 60
+    "max_travel_min": null
   },
   "specialties": {
-    "mode": "bonus",
-    "weight": 3,
-    "allowed": ["内科", "総合診療科"],
-    "ng": ["精神科"]
+    "mode": "required",
+    "weight": 0,
+    "allowed": [],
+    "ng": [],
+    "ng_requires_specialist": true
   },
   "duties": {
-    "mode": "bonus",
-    "weight": 4,
-    "allowed": ["外来", "健診"],
-    "ng": ["手術"],
-    "max_patients": 40,
-    "ambulance_max": 3,
-    "sleep_expected": true
+    "mode": "required",
+    "weight": 3,
+    "preferred": ["救急", "内視鏡", "透析", "コンタクト"],
+    "allowed": [],
+    "ng": [],
+    "max_patients": null,
+    "ambulance_max": null,
+    "sleep_expected": null
   },
   "ng_keywords": {
     "mode": "required",
     "weight": 0,
-    "values": ["常勤希望", "オンコール多数"]
+    "values": []
   },
   "ng_facilities": {
     "mode": "required",
     "weight": 0,
-    "values": ["架空ng病院"]
+    "values": []
   },
-  "score_threshold": 5
+  "score_threshold": 0,
+  "planning": {
+    "facility_penalty_yen": 20000,
+    "known_facilities": [],
+    "min_gap_same_city_min": 30,
+    "min_gap_other_min": 60,
+    "preferred_bonus_yen": 10000
+  }
 }

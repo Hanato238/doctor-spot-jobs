@@ -1,16 +1,19 @@
-"""CLI: `python -m spotjobs run [--dry-run] [--site ID]` / `python -m spotjobs login SITE_ID`。
+"""CLI: `python -m spotjobs run [--dry-run] [--site ID]` / `python -m spotjobs plan [--dry-run]` /
+`python -m spotjobs login SITE_ID`。
 
 1 件の抽出失敗やサイト単位の失敗では止めず、最後に件数のサマリを標準エラーに出す
-（--dry-run の標準出力は JSON だけにするため）。
+（--dry-run の標準出力は JSON だけにするため）。run の最後に jobs.json 全件から勤務日程（plan）も作り直す。
 """
 
 import argparse
+import json
 import logging
 import os
 import sys
+from datetime import datetime
 from pathlib import Path
 
-from spotjobs import browser, extract, score, sink
+from spotjobs import browser, extract, plan, score, sink
 from spotjobs.config import load_config, missing_fetch_settings, missing_login_settings, select_sites
 
 log = logging.getLogger("spotjobs")
@@ -101,15 +104,44 @@ def cmd_run(args, cfg) -> int:
                     if ctx is not None:
                         ctx.close()
 
-    if records:
-        if args.dry_run:
-            sink.StdoutSink().write(records)
-        else:
+    if args.dry_run:
+        # 書かずに、既存の jobs.json に今回の結果を重ねたもので plan を作る
+        merged = {j["url"]: j for j in sink.load_jobs(app["output_dir"])}
+        merged.update((r["url"], r) for r in records)
+        p = _make_plan(list(merged.values()), criteria)
+        print(json.dumps({"records": records, "plan": p}, ensure_ascii=False, indent=2))
+    else:
+        if records:
             sink.JsonSink(app["output_dir"]).write(records)
             sink.CsvSink(app["output_dir"], app["csv_columns"]).write(records)
+        p = _make_plan(sink.load_jobs(app["output_dir"]), criteria)
+        sink.write_plan(app["output_dir"], p)
     summary["records"] = len(records)
     summary["passed"] = sum(1 for r in records if r["passed"])
+    summary.update(_plan_summary(p))
     print("summary: " + " ".join(f"{k}={v}" for k, v in summary.items()), file=sys.stderr)
+    return 0
+
+
+def _make_plan(jobs: list[dict], criteria: dict) -> dict:
+    today = datetime.now(sink.JST).date()
+    return plan.plan(jobs, criteria, today)
+
+
+def _plan_summary(p: dict) -> dict:
+    return {"plan_shifts": sum(len(d["shifts"]) for d in p["days"]), "plan_pay": p["total_pay"],
+            "plan_new_facilities": p["new_facility_count"]}
+
+
+def cmd_plan(args, cfg) -> int:
+    """巡回せずに、jobs.json から勤務日程だけを作り直す。"""
+    app = cfg["app"]
+    p = _make_plan(sink.load_jobs(app["output_dir"]), cfg["criteria"])
+    if args.dry_run:
+        print(json.dumps(p, ensure_ascii=False, indent=2))
+    else:
+        sink.write_plan(app["output_dir"], p)
+    print("summary: " + " ".join(f"{k}={v}" for k, v in _plan_summary(p).items()), file=sys.stderr)
     return 0
 
 
@@ -140,6 +172,8 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--dry-run", action="store_true", help="ファイルに書かず標準出力に表示する")
     r.add_argument("--site", help="このサイト ID だけを対象にする")
     r.add_argument("--limit", type=int, help="サイトごとに取得する詳細ページの上限（試運転用）")
+    pl = sub.add_parser("plan", help="巡回せずに jobs.json から勤務日程（plan.json・plan.csv）を作り直す")
+    pl.add_argument("--dry-run", action="store_true", help="ファイルに書かず標準出力に表示する")
     lg = sub.add_parser("login", help="ログインして storage_state を保存するだけ")
     lg.add_argument("site_id")
     return p
@@ -152,4 +186,6 @@ def main(argv=None) -> int:
     cfg = load_config(args.config_dir)
     if args.command == "run":
         return cmd_run(args, cfg)
+    if args.command == "plan":
+        return cmd_plan(args, cfg)
     return cmd_login(args, cfg)

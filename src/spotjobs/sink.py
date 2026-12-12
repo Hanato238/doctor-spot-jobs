@@ -118,6 +118,26 @@ class CsvSink:
         self._dump("passed.csv", passed)
 
 
+PLAN_COLUMNS = ["date", "start", "end", "facility", "city", "pay", "preferred", "url", "new_facility"]
+
+
+def write_plan(output_dir, plan: dict) -> None:
+    """plan.json（型を保った JSON）と plan.csv（BOM 付き UTF-8、1 行 1 勤務、日付順）を作り直す。"""
+    import io
+
+    d = Path(output_dir)
+    doc = {"schema_version": SCHEMA_VERSION, "generated_at": now_iso(), **plan}
+    _atomic_write(d / "plan.json", json.dumps(doc, ensure_ascii=False, indent=2) + "\n", "utf-8")
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\r\n")
+    w.writerow(PLAN_COLUMNS)
+    for day in plan.get("days", []):
+        for s in day.get("shifts", []):
+            row = {**s, "date": day["date"]}
+            w.writerow(["" if row.get(c) is None else row.get(c) for c in PLAN_COLUMNS])
+    _atomic_write(d / "plan.csv", buf.getvalue(), "utf-8-sig")
+
+
 class StdoutSink:
     """--dry-run 用。ファイルには書かない。"""
 

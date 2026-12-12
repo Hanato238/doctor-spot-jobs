@@ -82,3 +82,14 @@ def test_only_page_text_is_sent():
     assert len(msgs) == 1 and msgs[0]["role"] == "user"
     assert msgs[0]["content"] == html_to_text(HTML)
     assert set(c.calls[0]) == {"model", "max_tokens", "system", "output_config", "messages"}
+
+
+def test_new_keys_and_no_calculation_rule():
+    from spotjobs.extract import SYSTEM_PROMPT
+
+    for k in ("requires_specialist", "patients_per_hour", "city"):
+        assert k in KEYS
+    assert SCHEMA["properties"]["requires_specialist"]["type"] == ["boolean", "null"]
+    assert "計算" in SYSTEM_PROMPT and "時給" in SYSTEM_PROMPT
+    r = extract(HTML, FakeClient({"requires_specialist": True, "patients_per_hour": 6, "city": "北区"}), "m")
+    assert (r["requires_specialist"], r["patients_per_hour"], r["city"]) == (True, 6, "北区")
