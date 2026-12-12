@@ -94,3 +94,31 @@ def test_write_plan(tmp_path):
     assert rows[1] == ["2027-01-02", "09:00", "12:00", "既存, 病院", "北区", "30000", "True", "u1", "False"]
     assert rows[2][4] == "" and rows[2][8] == "True"
     assert not list(tmp_path.glob("*.tmp"))
+
+
+def _embedded(html):
+    m = re.search(r'<script type="application/json" id="data">(.*?)</script>', html, re.S)
+    assert m, "embedded JSON script not closed properly"
+    return json.loads(m.group(1))
+
+
+def test_write_html_embeds_data_safely(tmp_path):
+    from spotjobs.sink import write_html
+
+    evil = "</script><script>alert(1)</script><!--"
+    jobs = [job("u1", 5, True, daily_pay=96000, hourly_pay=None, start_time="09:00", end_time="17:00",
+                facility_name=evil, evidence=evil), job("u2", 1, False)]
+    plan = {"total_pay": 96000, "new_facility_count": 1,
+            "days": [{"date": "2026-12-20", "pay": 96000, "urls": ["u1"], "shifts": [
+                {"url": "u1", "facility": evil, "city": "X", "work_type": "day", "start": "09:00", "end": "17:00",
+                 "overnight": False, "pay": 96000, "preferred": False, "new_facility": True}]}]}
+    write_html(tmp_path, jobs, plan)
+    raw = (tmp_path / "report.html").read_bytes()
+    assert not raw.startswith(b"\xef\xbb\xbf")
+    html = raw.decode("utf-8")
+    assert html.count("</script>") == 2  # data と本体の 2 つだけ
+    doc = _embedded(html)
+    assert len(doc["jobs"]) == 2 and doc["jobs"][0]["facility"] == evil
+    assert doc["jobs"][0]["effective_hourly"] == 12000
+    assert doc["plan"]["total_pay"] == 96000 and len(doc["plan"]["days"]) == 1
+    assert not list(tmp_path.glob("*.tmp"))

@@ -8,6 +8,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Protocol
 
+from . import jobmath
+from .report_template import TEMPLATE
+
 SCHEMA_VERSION = 1
 JST = timezone(timedelta(hours=9))
 
@@ -136,6 +139,36 @@ def write_plan(output_dir, plan: dict) -> None:
             row = {**s, "date": day["date"]}
             w.writerow(["" if row.get(c) is None else row.get(c) for c in PLAN_COLUMNS])
     _atomic_write(d / "plan.csv", buf.getvalue(), "utf-8-sig")
+
+
+def _report_job(j: dict) -> dict:
+    e = j.get("extracted") or {}
+    eff = jobmath.effective_hourly(e)
+    return {
+        "url": j.get("url"), "site": j.get("site"), "passed": bool(j.get("passed")), "score": j.get("score"),
+        "reasons": [{"kind": r.get("kind"), "criterion": r.get("criterion"), "detail": r.get("detail")}
+                    for r in j.get("reasons") or []],
+        "date": e.get("date"), "start": e.get("start_time"), "end": e.get("end_time"),
+        "work_type": e.get("work_type"), "hourly_pay": e.get("hourly_pay"), "daily_pay": e.get("daily_pay"),
+        "effective_hourly": round(eff[0]) if eff else None,
+        "facility": e.get("facility_name"), "area": e.get("area"),
+        "specialties": e.get("specialties") or [], "duties": e.get("duties") or [],
+        "evidence": e.get("evidence"),
+    }
+
+
+def write_html(output_dir, jobs: list[dict], plan: dict) -> None:
+    """report.html（単一ファイル・外部リソース無し）を作り直す。データは JSON として埋め込む。"""
+    data = {
+        "generated_at": now_iso(),
+        "today": datetime.now(JST).date().isoformat(),
+        "jobs": [_report_job(j) for j in jobs],
+        "plan": {k: plan.get(k) for k in ("total_pay", "new_facility_count", "days")},
+    }
+    # 案件本文由来の文字列が </script> や <!-- で script を抜けないようにする
+    blob = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    html = TEMPLATE.replace("__DATA__", blob)
+    _atomic_write(Path(output_dir) / "report.html", html, "utf-8")
 
 
 class StdoutSink:

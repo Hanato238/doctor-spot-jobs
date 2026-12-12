@@ -10,6 +10,7 @@ Python の CLI `spotjobs`。`uv run python -m spotjobs run` を 1 回実行す�
 4. **score**：必須条件で受けられない案件を足切りし、優先業務などを加点する。
 5. **sink**：結果をコンテナ内の `output/` に JSON と CSV で書き出す。
 6. **plan**：`jobs.json` 全件から勤務日程を最適化し、`output/plan.json`・`output/plan.csv` に書く。`python -m spotjobs plan` で巡回せずに作り直せる。
+7. **report**：`jobs.json` と plan から、ソート・絞り込みできる単一ファイルの `output/report.html` を作る（plan と同時。外部リソース無し）。
 
 `--dry-run` を付けると、ファイルには書かず標準出力に `{"records": [...], "plan": {...}}` を表示する。
 
@@ -58,6 +59,7 @@ Python の CLI `spotjobs`。`uv run python -m spotjobs run` を 1 回実行す�
   - 解法：使う施設集合を決めて重み付き区間スケジューリング（DP）で解き、施設の追加・削除・入れ替えの局所探索で改善が止まるまで回す（厳密解ではない）。
   - 出力：`plan.json`（型を保つ）と `plan.csv`（BOM 付き UTF-8、1 行 1 勤務、日付順。列は date, start, end, facility, city, pay, url, preferred, new_facility）。`plan.json` の各勤務にも `preferred`（優先業務か）を出す。
 - **sink**：書き出す先を差し替えられるように、`Sink` の小さなインターフェースにする。今は `JsonSink` と `CsvSink` を実装する。後で GAS の Web アプリに同じ JSON を POST する `GasSink` などを足せるようにする。
+  - **`output/report.html`**（`sink.write_html`）：閲覧用。`jobs.json` 全件と plan を `<script type="application/json">` に埋め込み、インライン JS で描画する。`<` を `\u003c` に直して script 注入を防ぎ、表示は textContent のみ。
   - **正本は `output/jobs.json`**：全件の累積。案件 URL を主キーにし、既にある案件は更新、無ければ追加する。次の実行では、ここから前回までの結果を読む。形は次のとおり。
     ```json
     { "schema_version": 1, "generated_at": "2026-12-10T08:00:00+09:00",

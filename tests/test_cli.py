@@ -92,7 +92,7 @@ def test_dry_run_prints_and_writes_nothing(tmp_path, fake_browser, capsys):
     r = records[0]
     assert r["site"] == "mrt" and isinstance(r["score"], int) and isinstance(r["passed"], bool)
     assert r["fetched_at"].endswith("+09:00") and isinstance(r["reasons"], list)
-    assert not (tmp_path / "out").exists()
+    assert not (tmp_path / "out").exists()  # report.html も書かれない
     assert "fetched=2" in out.err and "extract_failed=1" in out.err and "records=1" in out.err
     assert fake_browser["login"] == ["mrt"]
     for text in (out.out, out.err):
@@ -157,4 +157,5 @@ def test_plan_command_rebuilds_without_browser(tmp_path, fake_browser, capsys):
     assert not (tmp_path / "out" / "plan.json").exists()
     assert cli.main(["--config-dir", str(cfg), "--env-file", "", "plan"]) == 0
     assert (tmp_path / "out" / "plan.json").exists() and (tmp_path / "out" / "plan.csv").exists()
+    assert (tmp_path / "out" / "report.html").exists()
     assert fake_browser["launch"] == launches
