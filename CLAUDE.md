@@ -17,7 +17,7 @@ Python の CLI `spotjobs`。`uv run python -m spotjobs run` を 1 回実行す�
 - **gws**：構成には入っているが今は使わない（ホストの OAuth クライアントが未設定のため）。
 - **context7**：選んではいるが、template の `.mcp.json` に定義が無いため有効になっていない。ドキュメントは fetch で読む。
 - **ブラウザ**：base イメージに入っている `/usr/bin/chromium` を Playwright から `executable_path` で指定し、ヘッドレスで使う。`playwright install` は不要。
-- **LLM**：Anthropic SDK を使う。`ANTHROPIC_API_KEY` は base.yml が渡す。モデルは `config/app.json` の `llm_model` で指定する（既定は `claude-sonnet-5-5`）。
+- **LLM**：Anthropic SDK を使う。`ANTHROPIC_API_KEY` は base.yml が渡す。モデルは `config/app.json` の `llm_model` で指定する（既定は `claude-haiku-5-5`。抽出は定型なので安いモデルで足りる。精度が足りなければ `claude-sonnet-5-5` に上げる）。
 
 ## 外部サービス
 - **求人サイト**：MRT、エムスリーキャリアエージェンシー。ほかのサイトも後で追加する。いずれもログインしないと案件が見えない。二段階認証は無い。
@@ -28,7 +28,7 @@ Python の CLI `spotjobs`。`uv run python -m spotjobs run` を 1 回実行す�
 - `config/sites.json`：対象サイトの一覧。1 件ごとに次の項目を持つ。
   - `id`、`name`、`enabled`
   - `login`：`url`、`id_selector`、`password_selector`、`submit_selector`、`logged_in_selector`、`credential_env`（例：`{"id": "MRT_LOGIN_ID", "password": "MRT_PASSWORD"}`）
-  - `search_urls[]`、`list_item_selector`、`detail_link_selector`、`max_pages`、`min_interval_sec`
+  - `search_urls[]`、`list_item_selector`、`detail_link_selector`、`next_page_selector`（任意。次ページへのリンク。空なら 1 ページだけ）、`max_pages`、`min_interval_sec`
 
   サイトを追加するときは、ここに 1 件追記し、`secrets/credentials.env` に 2 行足すだけで済むようにする。
 - `config/criteria.json`：判定の条件。各条件に `mode`（`"required"` か `"bonus"`）と `weight` を持たせる。

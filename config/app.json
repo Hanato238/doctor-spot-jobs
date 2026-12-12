@@ -1,0 +1,7 @@
+{
+  "output_dir": "output",
+  "csv_columns": ["url", "site", "passed", "score", "date", "work_type", "pay", "location", "specialties", "duties", "reasons", "fetched_at"],
+  "chromium_path": "/usr/bin/chromium",
+  "headless": true,
+  "llm_model": "claude-haiku-5-5"
+}

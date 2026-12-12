@@ -1,0 +1,54 @@
+{
+  "availability": {
+    "mode": "required",
+    "weight": 0,
+    "weekdays": ["sat", "sun"],
+    "time_ranges": [{"start": "08:00", "end": "20:00"}],
+    "available_dates": [],
+    "ng_dates": ["2027-01-01", "2027-01-02", "2027-01-03"]
+  },
+  "work_types": {
+    "mode": "required",
+    "weight": 0,
+    "allowed": ["day", "night_duty"]
+  },
+  "pay": {
+    "mode": "required",
+    "weight": 0,
+    "min_hourly": 8000,
+    "min_daily": 60000,
+    "transport_required": false
+  },
+  "location": {
+    "mode": "bonus",
+    "weight": 3,
+    "areas": ["東京都", "神奈川県"],
+    "max_travel_min": 60
+  },
+  "specialties": {
+    "mode": "bonus",
+    "weight": 3,
+    "allowed": ["内科", "総合診療科"],
+    "ng": ["精神科"]
+  },
+  "duties": {
+    "mode": "bonus",
+    "weight": 4,
+    "allowed": ["外来", "健診"],
+    "ng": ["手術"],
+    "max_patients": 40,
+    "ambulance_max": 3,
+    "sleep_expected": true
+  },
+  "ng_keywords": {
+    "mode": "required",
+    "weight": 0,
+    "values": ["常勤希望", "オンコール多数"]
+  },
+  "ng_facilities": {
+    "mode": "required",
+    "weight": 0,
+    "values": ["架空ng病院"]
+  },
+  "score_threshold": 5
+}

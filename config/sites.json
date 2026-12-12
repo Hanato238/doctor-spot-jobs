@@ -1,0 +1,51 @@
+{
+  "sites": [
+    {
+      "id": "mrt",
+      "name": "MRT",
+      "enabled": true,
+      "login": {
+        "url": "https://medical.medrt.com/doctors/sessions/new",
+        "id_selector": "#login_id",
+        "password_selector": "#password",
+        "submit_selector": "form[action=\"/doctors/sessions/create\"] input[type=\"submit\"]",
+        "logged_in_selector": "",
+        "credential_env": {
+          "id": "MRT_LOGIN_ID",
+          "password": "MRT_PASSWORD"
+        }
+      },
+      "search_urls": [],
+      "list_item_selector": "",
+      "detail_link_selector": "",
+      "next_page_selector": "",
+      "max_pages": 3,
+      "min_interval_sec": 5
+    },
+    {
+      "id": "m3career",
+      "name": "エムスリーキャリアエージェンシー",
+      "enabled": true,
+      "login": {
+        "url": "https://www.m3.com/login",
+        "id_selector": "#loginId",
+        "password_selector": "#password",
+        "submit_selector": "form[action=\"/login\"] button[type=\"submit\"]",
+        "logged_in_selector": "#atlas-logout",
+        "credential_env": {
+          "id": "M3CAREER_LOGIN_ID",
+          "password": "M3CAREER_PASSWORD"
+        }
+      },
+      "search_urls": [
+        "https://career.m3.com/recruits/prefecture/tokyo/contract",
+        "https://career.m3.com/recruits/prefecture/kanagawa/contract"
+      ],
+      "list_item_selector": ".listItem--contract",
+      "detail_link_selector": "a.listItem__anchor",
+      "next_page_selector": "a.pageLink--next",
+      "max_pages": 3,
+      "min_interval_sec": 5
+    }
+  ]
+}
