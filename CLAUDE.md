@@ -30,6 +30,7 @@ Python の CLI `spotjobs`。`uv run python -m spotjobs run` を 1 回実行す�
   - `id`、`name`、`enabled`
   - `login`：`url`、`id_selector`、`password_selector`、`submit_selector`、`logged_in_selector`、`credential_env`（例：`{"id": "MRT_LOGIN_ID", "password": "MRT_PASSWORD"}`）
   - `search_urls[]`、`list_item_selector`、`detail_link_selector`、`next_page_selector`（任意。次ページへのリンク。空なら 1 ページだけ）、`max_pages`、`min_interval_sec`
+  - `drop_query_params[]`（任意。詳細 URL から除くクエリパラメータ名。同じ案件の二重記録を防ぐ。取得済み URL の比較にも同じ除去をかける）
 
   サイトを追加するときは、ここに 1 件追記し、`secrets/credentials.env` に 2 行足すだけで済むようにする。
 - `config/criteria.json`：足切りの条件と plan の設定。各条件に `mode`（`"required"` か `"bonus"`）と `weight` を持たせる。値が null・空の条件は判定しない（不明も出さない）。公開リポジトリにそのままコミットしてよい（本人確認済み）。

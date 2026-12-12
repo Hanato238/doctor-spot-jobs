@@ -20,6 +20,7 @@
       "detail_link_selector": "",
       "next_page_selector": "",
       "max_pages": 3,
+      "drop_query_params": [],
       "min_interval_sec": 5
     },
     {
@@ -45,6 +46,7 @@
       "detail_link_selector": "a.listItem__anchor",
       "next_page_selector": "a.pageLink--next",
       "max_pages": 3,
+      "drop_query_params": ["pf"],
       "min_interval_sec": 5
     }
   ]

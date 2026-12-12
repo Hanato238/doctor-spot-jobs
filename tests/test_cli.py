@@ -54,7 +54,7 @@ def fake_browser(monkeypatch):
         assert browser.read_credentials(site) == (SECRET_ID, SECRET_PW)
         return Ctx()
 
-    def fetch(ctx, site, throttle, seen=()):
+    def fetch(ctx, site, throttle, seen=(), limit=None):
         yield "https://ex.test/job/1", "<p>ok</p>"
         yield "https://ex.test/job/2", "<p>broken</p>"
 

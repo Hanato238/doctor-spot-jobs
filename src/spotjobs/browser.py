@@ -15,7 +15,7 @@ import time
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 
 from spotjobs.sink import JST
 
@@ -53,14 +53,31 @@ def failure_screenshot_path(state_dir, site_id: str, now: datetime | None = None
     return Path(state_dir) / f"{site_id}-login-failed-{ts}.png"
 
 
-def resolve_links(base_url: str, hrefs, seen=()) -> list[str]:
-    """href を絶対 URL にし、http(s) 以外・重複・取得済み（seen）を除く。順番は保つ。"""
-    out, skip = [], set(seen)
+def strip_query_params(url: str, names) -> str:
+    """クエリから names のパラメータを除く。他のパラメータと順序は保ち、全部消えたら ? も消す。"""
+    names = set(names or ())
+    if not names:
+        return url
+    parts = urlsplit(url)
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
+    kept = [(k, v) for k, v in pairs if k not in names]
+    if len(kept) == len(pairs):
+        return url
+    return urlunsplit(parts._replace(query=urlencode(kept)))
+
+
+def resolve_links(base_url: str, hrefs, seen=(), drop_params=()) -> list[str]:
+    """href を絶対 URL にし、drop_params のクエリを除いたうえで、http(s) 以外・重複・取得済み（seen）を除く。
+    順番は保つ。seen も同じ正規化をかけて比べる。"""
+    out, skip = [], {strip_query_params(u, drop_params) for u in seen}
     for h in hrefs:
         if not h:
             continue
         url = urljoin(base_url, h.strip()).split("#", 1)[0]
-        if urlsplit(url).scheme not in ("http", "https") or url in skip:
+        if urlsplit(url).scheme not in ("http", "https"):
+            continue
+        url = strip_query_params(url, drop_params)
+        if url in skip:
             continue
         skip.add(url)
         out.append(url)
@@ -197,14 +214,18 @@ def _next_href(page, selector: str) -> str | None:
     return loc.first.get_attribute("href")
 
 
-def collect_detail_urls(context, site: dict, throttle: Throttle, seen=()) -> list[str]:
-    """search_urls を順に開き、max_pages まで次ページのリンクをたどって詳細 URL を集める。"""
+def collect_detail_urls(context, site: dict, throttle: Throttle, seen=(), limit: int | None = None) -> list[str]:
+    """search_urls を順に開き、max_pages まで次ページのリンクをたどって詳細 URL を集める。
+    limit 件集まったら巡回をやめ、limit 件に切る。"""
     page = context.new_page()
     urls: list[str] = []
     max_pages = max(1, int(site.get("max_pages") or 1))
     next_sel = site.get("next_page_selector") or ""
+    drop = site.get("drop_query_params") or []
     try:
         for search_url in site.get("search_urls") or []:
+            if limit is not None and len(urls) >= limit:
+                break
             url, visited = search_url, set()
             for n in range(max_pages):
                 if not url or url in visited:
@@ -215,19 +236,21 @@ def collect_detail_urls(context, site: dict, throttle: Throttle, seen=()) -> lis
                 except Exception as e:
                     log.warning("site %s: list page failed %s (%s)", site["id"], url, type(e).__name__)
                     break
-                urls += resolve_links(page.url, _list_hrefs(page, site), set(seen) | set(urls))
+                urls += resolve_links(page.url, _list_hrefs(page, site), set(seen) | set(urls), drop)
+                if limit is not None and len(urls) >= limit:
+                    break
                 if not next_sel or n + 1 >= max_pages:
                     break
                 nxt = resolve_links(page.url, [_next_href(page, next_sel)])
                 url = nxt[0] if nxt else None
     finally:
         page.close()
-    return urls
+    return urls if limit is None else urls[:limit]
 
 
-def fetch(context, site: dict, throttle: Throttle, seen=()):
+def fetch(context, site: dict, throttle: Throttle, seen=(), limit: int | None = None):
     """取得済み（seen）を除いた詳細ページを (url, html) で 1 件ずつ返す。失敗した URL は飛ばす。"""
-    urls = collect_detail_urls(context, site, throttle, seen)
+    urls = collect_detail_urls(context, site, throttle, seen, limit)
     log.info("site %s: %d new detail pages", site["id"], len(urls))
     page = context.new_page()
     try:

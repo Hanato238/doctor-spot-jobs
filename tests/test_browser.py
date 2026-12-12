@@ -190,3 +190,51 @@ def test_login_failure_never_logs_credentials(tmp_path, caplog, capsys):
     for text in (caplog.text, out.out, out.err):
         assert SECRET_ID not in text and SECRET_PW not in text
     assert "RuntimeError" in caplog.text
+
+
+def test_strip_query_params():
+    f = browser.strip_query_params
+    assert f("https://ex.test/j/1?pf=a&x=1&y=2", ["pf"]) == "https://ex.test/j/1?x=1&y=2"
+    assert f("https://ex.test/j/1?pf=a", ["pf"]) == "https://ex.test/j/1"
+    assert f("https://ex.test/j/1?x=1", ["pf"]) == "https://ex.test/j/1?x=1"
+    assert f("https://ex.test/j/1?pf=a", []) == "https://ex.test/j/1?pf=a"
+
+
+def test_resolve_links_drop_params_and_seen():
+    got = resolve_links("https://ex.test/list", ["/j/1?pf=a", "/j/1?pf=b", "/j/2?pf=a&x=1", "/j/3?pf=z"],
+                        seen={"https://ex.test/j/3?pf=old"}, drop_params=["pf"])
+    assert got == ["https://ex.test/j/1", "https://ex.test/j/2?x=1"]
+
+
+class _FakePage:
+    def __init__(self, pages):
+        self.pages, self.url, self.visited = pages, "", []
+
+    def goto(self, url, wait_until=None):
+        self.url = url
+        self.visited.append(url)
+
+    def close(self):
+        pass
+
+
+class _FakeContext:
+    def __init__(self, page):
+        self.page = page
+
+    def new_page(self):
+        return self.page
+
+
+def test_collect_detail_urls_stops_at_limit(monkeypatch):
+    pages = {f"https://ex.test/list{i}": [f"/j/{i}a", f"/j/{i}b"] for i in range(1, 4)}
+    page = _FakePage(pages)
+    monkeypatch.setattr(browser, "_list_hrefs", lambda p, s: pages[p.url])
+    monkeypatch.setattr(browser, "_next_href", lambda p, sel: "/list" + str(int(p.url[-1]) + 1))
+    s = site(search_urls=["https://ex.test/list1"], next_page_selector=".next", max_pages=3)
+    th = Throttle(0, sleep=lambda d: None)
+    got = browser.collect_detail_urls(_FakeContext(page), s, th, limit=3)
+    assert got == ["https://ex.test/j/1a", "https://ex.test/j/1b", "https://ex.test/j/2a"]
+    assert page.visited == ["https://ex.test/list1", "https://ex.test/list2"]
+    page.visited.clear()
+    assert len(browser.collect_detail_urls(_FakeContext(page), s, th)) == 6

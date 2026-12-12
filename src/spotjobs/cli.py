@@ -51,8 +51,8 @@ def _runnable(site: dict, need_fetch: bool) -> bool:
     return True
 
 
-def _process(url, html, site_id, client, model, criteria) -> dict:
-    extracted = extract.extract(html, client, model)
+def _process(url, html, site_id, client, model, criteria, usage=None) -> dict:
+    extracted = extract.extract(html, client, model, usage=usage)
     passed, total, reasons = score.score(extracted, criteria)
     return {"url": url, "site": site_id, "fetched_at": sink.now_iso(), "passed": passed,
             "score": total, "reasons": reasons, "extracted": extracted}
@@ -66,6 +66,7 @@ def cmd_run(args, cfg) -> int:
         return 2
     summary = {"sites_ok": 0, "sites_skipped": 0, "sites_failed": 0,
                "fetched": 0, "extract_failed": 0, "passed": 0, "records": 0}
+    usage = {"input_tokens": 0, "output_tokens": 0}
     targets = [s for s in sites if _runnable(s, need_fetch=True)]
     summary["sites_skipped"] = len(sites) - len(targets)
     records: list[dict] = []
@@ -83,19 +84,21 @@ def cmd_run(args, cfg) -> int:
                     if ctx is None:
                         summary["sites_failed"] += 1
                         continue
-                    for n, (url, html) in enumerate(browser.fetch(ctx, site, th, seen)):
+                    for n, (url, html) in enumerate(browser.fetch(ctx, site, th, seen, limit=args.limit)):
                         if args.limit is not None and n >= args.limit:
                             break
                         summary["fetched"] += 1
                         try:
                             client = client or _make_client()
-                            records.append(_process(url, html, sid, client, app["llm_model"], criteria))
+                            records.append(_process(url, html, sid, client, app["llm_model"], criteria, usage))
                         except MissingApiKey:
                             log.error("ANTHROPIC_API_KEY is not set; stopping")
                             return 1
                         except Exception as e:
                             summary["extract_failed"] += 1
-                            log.warning("extract failed %s (%s)", url, type(e).__name__)
+                            # API エラーの本文はスキーマ不備などの理由を含む。ログイン情報は API に送らないので出してよい
+                            log.warning("extract failed %s (%s: %s)", url, type(e).__name__,
+                                        str(getattr(e, "message", "") or e)[:500])
                     summary["sites_ok"] += 1
                 except Exception as e:
                     summary["sites_failed"] += 1
@@ -118,6 +121,7 @@ def cmd_run(args, cfg) -> int:
         sink.write_plan(app["output_dir"], p)
     summary["records"] = len(records)
     summary["passed"] = sum(1 for r in records if r["passed"])
+    summary.update(usage)
     summary.update(_plan_summary(p))
     print("summary: " + " ".join(f"{k}={v}" for k, v in summary.items()), file=sys.stderr)
     return 0

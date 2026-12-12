@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from spotjobs.extract import KEYS, SCHEMA, extract, html_to_text
+from spotjobs.extract import KEYS, SCHEMA, extract, html_to_text, normalize
 
 HTML = (Path(__file__).parent / "fixtures" / "job_sample.html").read_text(encoding="utf-8")
 
@@ -93,3 +93,33 @@ def test_new_keys_and_no_calculation_rule():
     assert "計算" in SYSTEM_PROMPT and "時給" in SYSTEM_PROMPT
     r = extract(HTML, FakeClient({"requires_specialist": True, "patients_per_hour": 6, "city": "北区"}), "m")
     assert (r["requires_specialist"], r["patients_per_hour"], r["city"]) == (True, 6, "北区")
+
+
+def test_extract_usage_accumulates():
+    import json as _json
+    from types import SimpleNamespace as NS
+    from spotjobs import extract as ex
+
+    class C:
+        class messages:
+            @staticmethod
+            def create(**kw):
+                return NS(stop_reason="end_turn", content=[NS(type="text", text=_json.dumps({}))],
+                          usage=NS(input_tokens=10, output_tokens=3))
+
+    u = {}
+    ex.extract("<p>x</p>", C, "m", usage=u)
+    ex.extract("<p>x</p>", C, "m", usage=u)
+    assert u == {"input_tokens": 20, "output_tokens": 6}
+
+
+def test_schema_union_params_within_api_limit():
+    # API は union 型（type 配列・anyOf・null を含む enum）の項目を 16 個までしか受け付けない
+    n = sum(1 for v in SCHEMA["properties"].values()
+            if isinstance(v.get("type"), list) or "anyOf" in v or None in v.get("enum", []))
+    assert n <= 16
+
+
+def test_normalize_empty_string_becomes_none():
+    out = normalize({"date": "", "city": "北区", "evidence": ""})
+    assert out["date"] is None and out["evidence"] is None and out["city"] == "北区"
