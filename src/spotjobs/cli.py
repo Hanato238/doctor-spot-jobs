@@ -34,12 +34,22 @@ class MissingApiKey(Exception):
     pass
 
 
-def _make_client():
-    import anthropic
-
+def _make_client(app, sites):
+    backend = app.get("llm_backend", "anthropic")
+    if backend == "agy":
+        # ログイン情報の環境変数は agy プロセスに渡さない
+        drop = ["ANTHROPIC_API_KEY"]
+        for s in sites:
+            drop += [v for v in ((s.get("login") or {}).get("credential_env") or {}).values() if v]
+        return extract.AgyClient(model=app.get("agy_model"), effort=app.get("agy_effort", "low"),
+                                 timeout_sec=app.get("agy_timeout_sec", 180), drop_env=drop)
+    if backend != "anthropic":
+        raise ValueError(f"unknown llm_backend: {backend}")
     # キーが無いと SDK は案件ごとに TypeError を出すだけなので、最初にはっきり止める
     if not os.environ.get("ANTHROPIC_API_KEY"):
         raise MissingApiKey
+    import anthropic
+
     return anthropic.Anthropic()
 
 
@@ -89,10 +99,13 @@ def cmd_run(args, cfg) -> int:
                             break
                         summary["fetched"] += 1
                         try:
-                            client = client or _make_client()
+                            client = client or _make_client(app, cfg["sites"])
                             records.append(_process(url, html, sid, client, app["llm_model"], criteria, usage))
                         except MissingApiKey:
                             log.error("ANTHROPIC_API_KEY is not set; stopping")
+                            return 1
+                        except extract.AgyAuthError:
+                            log.error("agy is not authenticated; run `agy` once interactively to log in; stopping")
                             return 1
                         except Exception as e:
                             summary["extract_failed"] += 1

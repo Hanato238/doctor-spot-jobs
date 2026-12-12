@@ -3,5 +3,8 @@
   "csv_columns": ["url", "site", "passed", "score", "date", "work_type", "pay", "location", "specialties", "duties", "reasons", "fetched_at"],
   "chromium_path": "/usr/bin/chromium",
   "headless": true,
-  "llm_model": "claude-haiku-5-5"
+  "llm_model": "claude-haiku-5-5",
+  "llm_backend": "agy",
+  "agy_effort": "low",
+  "agy_timeout_sec": 180
 }

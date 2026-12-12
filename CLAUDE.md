@@ -18,7 +18,7 @@ Python の CLI `spotjobs`。`uv run python -m spotjobs run` を 1 回実行す�
 - **gws**：構成には入っているが今は使わない（ホストの OAuth クライアントが未設定のため）。
 - **context7**：選んではいるが、template の `.mcp.json` に定義が無いため有効になっていない。ドキュメントは fetch で読む。
 - **ブラウザ**：base イメージに入っている `/usr/bin/chromium` を Playwright から `executable_path` で指定し、ヘッドレスで使う。`playwright install` は不要。
-- **LLM**：Anthropic SDK を使う。`ANTHROPIC_API_KEY` は base.yml が渡す。モデルは `config/app.json` の `llm_model` で指定する（既定は `claude-haiku-5-5`。抽出は定型なので安いモデルで足りる。精度が足りなければ `claude-sonnet-5-5` に上げる）。
+- **LLM**：Anthropic SDK を使う。`ANTHROPIC_API_KEY` は base.yml が渡す。モデルは `config/app.json` の `llm_model` で指定する（既定は `claude-haiku-5-5`。抽出は定型なので安いモデルで足りる。精度が足りなければ `claude-sonnet-5-5` に上げる）。`llm_backend` が `agy`（既定は `anthropic`）なら、Anthropic SDK の代わりに agy CLI（`extract.AgyClient`）で抽出する。`agy_model`（空なら agy の既定）・`agy_effort`・`agy_timeout_sec` で調整し、事前に `agy` を一度対話で起動してログインしておく。
 
 ## 外部サービス
 - **求人サイト**：MRT、エムスリーキャリアエージェンシー。ほかのサイトも後で追加する。いずれもログインしないと案件が見えない。二段階認証は無い。
@@ -42,7 +42,7 @@ Python の CLI `spotjobs`。`uv run python -m spotjobs run` を 1 回実行す�
   - `duties`：`preferred`（当たれば `weight` を加点）、`allowed`・`ng`、`max_patients`、`ambulance_max`、`sleep_expected`
   - `ng_keywords.values[]`、`ng_facilities.values[]`、`score_threshold`
   - `planning`：`facility_penalty_yen`、`known_facilities[]`（既に勤務している施設。数に入れない）、`min_gap_same_city_min`、`min_gap_other_min`、`preferred_bonus_yen`（優先業務の案件を、給与にこの額を足したものとして比べる。出力の pay は実際の給与のまま。0 で無効）
-- `config/app.json`：`output_dir`（既定 `output`）、`csv_columns[]`（列の順番）、`chromium_path`、`headless`、`llm_model`
+- `config/app.json`：`output_dir`（既定 `output`）、`csv_columns[]`（列の順番）、`chromium_path`、`headless`、`llm_model`、`llm_backend`（`anthropic` / `agy`）、`agy_model`・`agy_effort`・`agy_timeout_sec`（agy 使用時）
 - `secrets/credentials.env`：ログイン ID とパスワード。gitignore の対象にする。python-dotenv で読む。
 - `output/`：出力の JSON と CSV。個人の勤務条件が分かるので gitignore の対象にする。
 - `state/`：サイトごとの storage_state、ログインに失敗したときのスクリーンショット、取得済み URL。gitignore の対象にする。

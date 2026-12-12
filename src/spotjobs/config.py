@@ -9,6 +9,10 @@ APP_DEFAULTS = {
     "chromium_path": "/usr/bin/chromium",
     "headless": True,
     "llm_model": "claude-sonnet-5-5",
+    "llm_backend": "anthropic",
+    "agy_model": None,
+    "agy_effort": "low",
+    "agy_timeout_sec": 180,
 }
 
 

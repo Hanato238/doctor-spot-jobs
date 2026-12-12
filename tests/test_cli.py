@@ -67,7 +67,7 @@ def fake_browser(monkeypatch):
     monkeypatch.setattr(browser, "login", login)
     monkeypatch.setattr(browser, "fetch", fetch)
     monkeypatch.setattr(extract, "extract", fake_extract)
-    monkeypatch.setattr(cli, "_make_client", lambda: object())
+    monkeypatch.setattr(cli, "_make_client", lambda *a, **k: object())
     for k in ("MRT_LOGIN_ID", "MRT_PASSWORD"):
         monkeypatch.delenv(k, raising=False)
     return calls
