@@ -18,8 +18,10 @@
 対象: passed が true で、date >= today、date・start_time・end_time・給与が揃う案件。
 給与は daily_pay、無ければ hourly_pay × 勤務時間（分 / 60、円未満切り捨て）。
 優先業務は criteria の duties.preferred に部分一致する業務を持つ案件（score と同じ判定）。出力の pay は実際の給与のまま。
-facility_name が無い案件は、案件 URL ごとに別の施設として扱う（必ず新規として数える）。
-施設の同一判定は facility_name を NFKC 正規化して空白を除き、小文字にしたもの。
+facility_name が無い案件は、address（番地までの住所）を施設名の代わりに使う（応募まで施設名を伏せるサイトがあるため）。
+どちらも無い案件は、案件 URL ごとに別の施設として扱う（必ず新規として数える）。
+施設の同一判定は施設名（または住所）を NFKC 正規化して空白を除き、小文字にしたもの。
+known_facilities にも住所を書ける。
 
 解法（厳密解ではない）:
 1. 使ってよい新規施設の集合 F を決めると、known と F の施設の案件だけで最適な勤務列は
@@ -85,7 +87,7 @@ def _shift(job: dict, today: _date, preferred=None) -> dict | None:
     pay = total_pay(e, minutes)
     if pay is None:
         return None
-    name = e.get("facility_name")
+    name = e.get("facility_name") or e.get("address")
     key = normalize_facility(name) if name else f"?{job.get('url')}"
     return {"url": job.get("url"), "date": d, "start": start, "end": end, "pay": int(pay),
             "facility": name, "facility_key": key, "city": e.get("city"),

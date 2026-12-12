@@ -26,6 +26,21 @@ def urls(p):
     return [u for d in p["days"] for u in d["urls"]]
 
 
+def test_address_stands_in_for_missing_facility_name():
+    a = job("a1", None, "2027-01-02", "09:00", "17:00", 50000)
+    b = job("a2", None, "2027-01-03", "09:00", "17:00", 15000)
+    for j in (a, b):
+        j["extracted"]["address"] = "東京都日野市多摩平2-4-1"
+    b["extracted"]["address"] = "東京都日野市多摩平２－４－１"  # 全角でも同じ施設
+    p = plan([a, b], crit(), TODAY)
+    assert sorted(urls(p)) == ["a1", "a2"] and p["new_facility_count"] == 1
+    assert p["days"][0]["shifts"][0]["facility"] == "東京都日野市多摩平2-4-1"
+    # 住所も無ければ URL ごとに別施設なので、15000 円の案件は 2 万円の減点に見合わず選ばない
+    for j in (a, b):
+        del j["extracted"]["address"]
+    assert urls(plan([a, b], crit(), TODAY)) == ["a1"]
+
+
 KNOWN = job("k1", "既存病院", "2027-01-02", "09:00", "17:00", 50000)
 
 

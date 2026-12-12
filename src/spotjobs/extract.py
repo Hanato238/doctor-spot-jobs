@@ -46,6 +46,7 @@ SCHEMA = {
         "transport_provided": _nullable("boolean", description="交通費の支給"),
         "facility_name": _str(),
         "area": _str(description="都道府県から書いた所在地（例「東京都北区」）"),
+        "address": _str(description="施設の所在地を番地まで（例「東京都日野市多摩平2-4-1」）。建物名・階は含めない"),
         "city": _str(description="区市町村名だけ（例「北区」「川崎市」「八王子市」）"),
         "travel_min": _nullable("integer", description="自宅からの所要分。本文に無ければ null"),
         "specialties": _STR_LIST,
