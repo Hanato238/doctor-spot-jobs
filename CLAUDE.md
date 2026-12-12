@@ -71,6 +71,7 @@ Python の CLI `spotjobs`。`uv run python -m spotjobs run` を 1 回実行す�
   - **CSV は閲覧用で、`jobs.json` から作る**：`output/jobs.csv`（全件）と `output/passed.csv`（通過した案件だけ。スコアの高い順）を毎回作り直す。列は `config/app.json` の `csv_columns` の順。`reasons` は `; ` で連結する。文字コードは BOM 付き UTF-8（Excel でそのまま開けるように）。
   - どのファイルも一時ファイルに書いてから置き換え、途中で止まっても壊れないようにする。
 - **ホスト側**：`scripts/run-screening.ps1` から `docker exec doctor-spot-jobs uv run python -m spotjobs run` を実行し、Windows タスクスケジューラで 1 日 2 回動かす。
+  - スマホからは、ホストで `tailscale serve --bg <ホスト上の output のパス>` を 1 回実行し、`https://<PC名>.<tailnet名>.ts.net/report.html` で見る（自分の tailnet の端末だけ。`tailscale funnel` は公開になるので使わない）。
 
 ## 成功基準
 - 全案件が、スコアと理由付きで `output/jobs.json` に記録される。条件に合う案件は `output/passed.csv` にも並ぶ。

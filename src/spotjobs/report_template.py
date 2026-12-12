@@ -39,6 +39,35 @@ tr.detail ul{margin:0;padding-left:20px}
 .wrap{white-space:normal;min-width:12em;max-width:28em}
 a{color:var(--accent)}
 .empty{padding:16px;color:var(--muted)}
+.cards,.sortbar{display:none}
+.card{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:10px 12px;margin:0 0 8px}
+.card.job{cursor:pointer}
+.card.job:active{background:var(--hl)}
+.card .big{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;font-size:18px;font-weight:600}
+.card .big .badge{font-size:13px;font-weight:400;padding:1px 10px}
+.card .fac{margin:4px 0 0;font-size:15px}
+.card .small{margin:6px 0 0;font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 12px}
+.card .small a{font-size:14px;padding:6px 0}
+.card .more{margin:8px 0 0;padding-top:6px;border-top:1px solid var(--line);font-size:13px}
+.card .more h4{margin:6px 0 2px;font-size:13px}
+.card .more ul{margin:0;padding-left:20px}
+@media (max-width:700px){
+main{padding:0 8px 16px}
+nav{padding:8px 8px 0}
+nav button{padding:10px 14px;min-height:44px}
+.panel{padding:8px;border:none;background:transparent}
+.scroll{display:none;max-height:none}
+.cards{display:block}
+.sortbar{display:flex;gap:8px;margin-bottom:8px}
+.sortbar select,.sortbar button{font:inherit;min-height:44px;padding:6px 10px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:6px}
+.sortbar select{flex:1}
+.filters{flex-direction:column;align-items:stretch;gap:6px}
+.filters label{display:flex;align-items:center;gap:8px;min-height:44px}
+.filters label select{flex:1}
+.filters input[type=checkbox]{width:22px;height:22px}
+.filters input[type=search],.filters select{min-height:44px;font-size:16px;padding:6px 10px;border-radius:6px}
+.count{margin-left:0}
+}
 </style>
 </head>
 <body>
@@ -59,10 +88,14 @@ a{color:var(--accent)}
 <input type="search" id="f-q" placeholder="施設・地域・業務・診療科・理由">
 <span class="count" id="count"></span>
 </div>
+<div class="sortbar" id="s-jobs"></div>
 <div class="scroll"><table id="t-jobs"><thead></thead><tbody></tbody></table></div>
+<div class="cards" id="c-jobs"></div>
 </section>
 <section class="panel" id="panel-plan" hidden>
+<div class="sortbar" id="s-plan"></div>
 <div class="scroll"><table id="t-plan"><thead></thead><tbody></tbody></table></div>
+<div class="cards" id="c-plan"></div>
 </section>
 </main>
 <script type="application/json" id="data">__DATA__</script>
@@ -131,6 +164,18 @@ function sorter(cols, state){
     return state.dir * r;
   };
 }
+function sortbar(bar, cols, state, redraw){
+  bar.textContent = "";
+  var s = el("select"); s.setAttribute("aria-label", "並べ替え");
+  cols.forEach(function(c){
+    if (c.nosort) return;
+    var o = el("option", c.l); o.value = c.k; if (c.k === state.key) o.selected = true; s.appendChild(o);
+  });
+  s.addEventListener("change", function(){state.key = s.value; redraw();});
+  var b = el("button", state.dir > 0 ? "昇順 ▲" : "降順 ▼"); b.type = "button";
+  b.addEventListener("click", function(){state.dir = -state.dir; redraw();});
+  bar.appendChild(s); bar.appendChild(b);
+}
 function head(table, cols, state, redraw){
   var tr = el("tr");
   cols.forEach(function(c){
@@ -142,6 +187,12 @@ function head(table, cols, state, redraw){
     tr.appendChild(th);
   });
   var h = table.tHead; h.textContent = ""; h.appendChild(tr);
+  sortbar(document.getElementById(table.id.replace("t-", "s-")), cols, state, redraw);
+}
+function line(cls, items){
+  var d = el("div", null, cls);
+  items.forEach(function(x){if (!empty(x)) d.appendChild(el("span", x));});
+  return d;
 }
 function cell(c, row){
   var td = el("td", null, (c.num ? "num " : "") + (c.cls || ""));
@@ -149,6 +200,36 @@ function cell(c, row){
   if (r == null) r = "";
   if (typeof r === "object") td.appendChild(r); else td.textContent = r;
   return td;
+}
+
+function jobCard(j){
+  var c = el("div", null, "card job");
+  var big = el("div", null, "big");
+  big.appendChild(el("span", j.date || "日付不明"));
+  big.appendChild(el("span", range(j.start, j.end)));
+  big.appendChild(el("span", j.passed ? "通過" : "除外", "badge " + (j.passed ? "ok" : "ng")));
+  if (j.effective_hourly != null) big.appendChild(el("span", "実質 " + yen(j.effective_hourly) + "/h"));
+  if (j.daily_pay != null) big.appendChild(el("span", "日給 " + yen(j.daily_pay)));
+  c.appendChild(big);
+  c.appendChild(el("div", [j.facility, j.area].filter(function(x){return !empty(x);}).join(" / "), "fac"));
+  var sm = line("small", [WT[j.work_type] || j.work_type, join(j.specialties), join(j.duties), j.site,
+    j.reasons.map(function(r){return r.detail;}).join("; ")]);
+  sm.appendChild(link(j.url));
+  c.appendChild(sm);
+  return c;
+}
+function planCard(s){
+  var c = el("div", null, "card");
+  var big = el("div", null, "big");
+  big.appendChild(el("span", s.date));
+  big.appendChild(el("span", range(s.start, s.end) + (s.overnight ? "（翌日まで）" : "")));
+  if (s.pay != null) big.appendChild(el("span", yen(s.pay)));
+  c.appendChild(big);
+  c.appendChild(el("div", s.facility, "fac"));
+  var sm = line("small", [s.city, WT[s.work_type] || s.work_type, s.preferred ? "優先業務" : "", s.new_facility ? "新規施設" : ""]);
+  sm.appendChild(link(s.url));
+  c.appendChild(sm);
+  return c;
 }
 
 // 案件一覧
@@ -163,6 +244,10 @@ function jobText(j){
 }
 function detail(j, n){
   var tr = el("tr", null, "detail"), td = el("td"); td.colSpan = n;
+  fillDetail(td, j);
+  tr.appendChild(td); return tr;
+}
+function fillDetail(td, j){
   td.appendChild(el("h4", "根拠（evidence）"));
   td.appendChild(el("div", j.evidence || "（なし）"));
   td.appendChild(el("h4", "理由"));
@@ -170,7 +255,6 @@ function detail(j, n){
   j.reasons.forEach(function(r){ul.appendChild(el("li", "[" + r.kind + "] " + (r.criterion || "") + "：" + (r.detail || "")));});
   if (!j.reasons.length) ul.appendChild(el("li", "（なし）"));
   td.appendChild(ul);
-  tr.appendChild(td); return tr;
 }
 function drawJobs(){
   var t = document.getElementById("t-jobs");
@@ -192,6 +276,13 @@ function drawJobs(){
     body.appendChild(tr);
     if (open[j.url]) body.appendChild(detail(j, JOB_COLS.length));
   });
+  var cards = document.getElementById("c-jobs"); cards.textContent = "";
+  rows.forEach(function(j){
+    var c = jobCard(j);
+    c.addEventListener("click", function(){open[j.url] = !open[j.url]; drawJobs();});
+    if (open[j.url]) {var m = el("div", null, "more"); fillDetail(m, j); c.appendChild(m);}
+    cards.appendChild(c);
+  });
   document.getElementById("count").textContent = rows.length + " / " + D.jobs.length + " 件を表示";
 }
 ["f-passed", "f-future", "f-site", "f-q"].forEach(function(id){
@@ -206,12 +297,14 @@ function drawPlan(){
   var t = document.getElementById("t-plan");
   head(t, PLAN_COLS, planState, drawPlan);
   var body = t.tBodies[0]; body.textContent = "";
+  var cards = document.getElementById("c-plan"); cards.textContent = "";
   shifts.slice().sort(sorter(PLAN_COLS, planState)).forEach(function(s){
     var tr = el("tr");
     PLAN_COLS.forEach(function(c){tr.appendChild(cell(c, s));});
     body.appendChild(tr);
+    cards.appendChild(planCard(s));
   });
-  if (!shifts.length) document.getElementById("panel-plan").appendChild(el("div", "勤務プランはありません。", "empty"));
+  if (!shifts.length && !document.getElementById("plan-empty")) { var m = el("div", "勤務プランはありません。", "empty"); m.id = "plan-empty"; document.getElementById("panel-plan").appendChild(m); }
 }
 
 // タブ
