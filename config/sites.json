@@ -48,6 +48,32 @@
       "max_pages": 3,
       "drop_query_params": ["pf"],
       "min_interval_sec": 5
+    },
+    {
+      "id": "plusmedic",
+      "name": "プラスメディック",
+      "enabled": true,
+      "login": {
+        "url": "https://plus-medic.com/login",
+        "id_selector": "input[name=\"data[Doctor][email]\"]",
+        "password_selector": "input[name=\"data[Doctor][password]\"]",
+        "submit_selector": "form:has(input[name=\"data[Doctor][email]\"]) input[type=\"submit\"]",
+        "logged_in_selector": "a[href=\"/login/logout/\"]",
+        "credential_env": {
+          "id": "PLUSMEDIC_LOGIN_ID",
+          "password": "PLUSMEDIC_PASSWORD"
+        }
+      },
+      "search_urls": [
+        "https://plus-medic.com/spot/?address_cd=13",
+        "https://plus-medic.com/spot/?address_cd=14"
+      ],
+      "list_item_selector": "table.com-index-tbl tbody tr",
+      "detail_link_selector": "th a[href^=\"/spot/detail/\"]",
+      "next_page_selector": "li.nextpostslink a",
+      "max_pages": 3,
+      "drop_query_params": [],
+      "min_interval_sec": 5
     }
   ]
 }

@@ -163,7 +163,7 @@ def test_shipped_config_is_valid_and_usable():
     crit = json.loads((root / "criteria.json").read_text(encoding="utf-8"))
     sites = json.loads((root / "sites.json").read_text(encoding="utf-8"))
     json.loads((root / "app.json").read_text(encoding="utf-8"))
-    assert [s["id"] for s in sites["sites"]] == ["mrt", "m3career"]
+    assert [s["id"] for s in sites["sites"]] == ["mrt", "m3career", "plusmedic"]
     passed, _, _ = score(JOB, crit)
     assert isinstance(passed, bool)
 

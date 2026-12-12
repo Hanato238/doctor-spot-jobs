@@ -120,7 +120,7 @@ def test_unconfigured_sites_are_skipped_without_browser(tmp_path, fake_browser, 
     assert rc == 0
     assert fake_browser["launch"] == 0
     err = capsys.readouterr().err
-    assert "sites_skipped=2" in err and "records=0" in err
+    assert "sites_skipped=3" in err and "records=0" in err
     assert "not configured" in caplog.text
 
 
