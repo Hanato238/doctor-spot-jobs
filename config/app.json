@@ -6,5 +6,7 @@
   "llm_model": "claude-haiku-5-5",
   "llm_backend": "agy",
   "agy_effort": "low",
-  "agy_timeout_sec": 180
+  "agy_timeout_sec": 180,
+  "report_prefectures": ["東京都", "神奈川県"],
+  "report_pay_filters": {"day": {"min_hourly": 10000, "min_total": 100000}, "night_duty": {"min_total": 150000}, "home_call": {}}
 }

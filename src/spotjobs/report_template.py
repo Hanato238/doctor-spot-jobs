@@ -23,6 +23,17 @@ main{padding:0 16px 16px}
 .filters{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:8px}
 .filters input[type=search],.filters select{font:inherit;padding:3px 6px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:4px}
 .count{color:var(--muted);margin-left:auto}
+.filters input[type=number],.filters input[type=text]{font:inherit;padding:3px 6px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:4px}
+.filters input[type=number]{width:7em}
+.filters button{font:inherit;padding:3px 10px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:4px;cursor:pointer}
+.adv{margin-bottom:8px;display:flex;flex-direction:column;gap:6px}
+.adv details{border:1px solid var(--line);border-radius:4px;padding:4px 8px}
+.adv summary{cursor:pointer}
+.pref{margin:6px 0 2px;font-weight:600}
+.cities{display:flex;flex-wrap:wrap;gap:2px 14px}
+.cities label{display:flex;align-items:center;gap:4px}
+.payrow{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.payrow b{min-width:3em}
 .scroll{overflow:auto;max-height:75vh;border:1px solid var(--line)}
 table{border-collapse:collapse;width:100%;white-space:nowrap}
 th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
@@ -66,6 +77,11 @@ nav button{padding:10px 14px;min-height:44px}
 .filters label select{flex:1}
 .filters input[type=checkbox]{width:22px;height:22px}
 .filters input[type=search],.filters select{min-height:44px;font-size:16px;padding:6px 10px;border-radius:6px}
+.filters input[type=text],.filters input[type=number],.filters button,.adv input[type=number],.adv input[type=text],.adv button,.adv select{min-height:44px;font-size:16px;padding:6px 10px;border-radius:6px}
+.adv summary{min-height:44px;display:flex;align-items:center}
+.cities label,.payrow label{min-height:44px}
+.adv input[type=checkbox]{width:22px;height:22px}
+.adv input[type=number]{width:8em}
 .count{margin-left:0}
 }
 </style>
@@ -87,6 +103,18 @@ nav button{padding:10px 14px;min-height:44px}
 <label>サイト <select id="f-site"><option value="">すべて</option></select></label>
 <input type="search" id="f-q" placeholder="施設・地域・業務・診療科・理由">
 <span class="count" id="count"></span>
+</div>
+<div class="adv">
+<details id="d-cities"><summary id="d-cities-sum">区市</summary><div id="f-cities"></div></details>
+<details id="d-pay" open><summary>金額（同じ形態の中ではどちらかを満たせば表示）</summary><div id="f-pay"></div></details>
+<div class="filters">
+<input type="text" id="v-name" placeholder="保存名" aria-label="保存名">
+<button type="button" id="v-save">保存</button>
+<select id="v-list" aria-label="保存した検索"><option value="">保存した検索</option></select>
+<button type="button" id="v-del">削除</button>
+<button type="button" id="v-reset">初期値に戻す</button>
+<span id="v-msg" role="status"></span>
+</div>
 </div>
 <div class="sortbar" id="s-jobs"></div>
 <div class="scroll"><table id="t-jobs"><thead></thead><tbody></tbody></table></div>
@@ -256,15 +284,134 @@ function fillDetail(td, j){
   if (!j.reasons.length) ul.appendChild(el("li", "（なし）"));
   td.appendChild(ul);
 }
+// 絞り込みの状態と保存（localStorage は端末ごと。使えなくても表示は動く）
+var CFG = D.config || {}, LAST_KEY = "spotjobs.report.last", SAVED_KEY = "spotjobs.report.saved";
+var PAY_TYPES = ["day", "night_duty", "home_call"];
+function lsGet(k){try {return JSON.parse(window.localStorage.getItem(k));} catch (e) {return null;}}
+function lsSet(k, v){try {window.localStorage.setItem(k, JSON.stringify(v)); return true;} catch (e) {return false;}}
+function edited(){document.getElementById("v-list").value = ""; drawJobs();}
+function cityKey(j){return (j.prefecture || "") + "/" + j.city;}
+function numOrNull(v){if (v == null || v === "") return null; var n = Number(v); return isFinite(n) ? n : null;}
+function defaultPay(){
+  var p = {}, src = CFG.pay_filters || {};
+  PAY_TYPES.forEach(function(t){var o = src[t] || {}; p[t] = {h: numOrNull(o.min_hourly), t: numOrNull(o.min_total)};});
+  return p;
+}
+function defaultState(){return {passed: true, future: true, site: "", q: "", cities: [], pay: defaultPay()};}
+function normState(o){
+  var d = defaultState();
+  if (!o || typeof o !== "object") return d;
+  if (typeof o.passed === "boolean") d.passed = o.passed;
+  if (typeof o.future === "boolean") d.future = o.future;
+  if (typeof o.site === "string") d.site = o.site;
+  if (typeof o.q === "string") d.q = o.q;
+  if (Array.isArray(o.cities)) d.cities = o.cities.filter(function(c){return typeof c === "string";});
+  if (o.pay && typeof o.pay === "object") PAY_TYPES.forEach(function(t){
+    var x = o.pay[t]; if (x && typeof x === "object") d.pay[t] = {h: numOrNull(x.h), t: numOrNull(x.t)};
+  });
+  return d;
+}
+var fs = normState(lsGet(LAST_KEY));
+var saved = (function(){
+  var r = Object.create(null), s = lsGet(SAVED_KEY);
+  if (s && typeof s === "object" && !Array.isArray(s)) Object.keys(s).forEach(function(k){
+    if (Object.prototype.hasOwnProperty.call(s, k)) r[k] = s[k];
+  });
+  return r;
+})();
+var cityBoxes = [], prefAll = [], payInputs = {};
+function cityList(){
+  var m = {};
+  D.jobs.forEach(function(j){
+    if (empty(j.city)) return;
+    var p = j.prefecture || "";
+    m[p] = m[p] || {};
+    m[p][j.city] = (m[p][j.city] || 0) + 1;
+  });
+  return m;
+}
+function buildFilters(){
+  var box = document.getElementById("f-cities"), m = cityList();
+  Object.keys(m).sort().forEach(function(p){
+    var pl = p || "（都道府県不明）";
+    var h = el("div", null, "pref"), all = el("input"); all.type = "checkbox";
+    var lab = el("label"); lab.appendChild(all); lab.appendChild(document.createTextNode(" " + pl + "（すべて）"));
+    h.appendChild(lab); box.appendChild(h);
+    var wrap = el("div", null, "cities"), mine = [];
+    Object.keys(m[p]).sort().forEach(function(c){
+      var cb = el("input"); cb.type = "checkbox"; cb.value = p + "/" + c;
+      var l = el("label"); l.appendChild(cb); l.appendChild(document.createTextNode(c + "（" + m[p][c] + "）"));
+      cb.addEventListener("change", function(){fs.cities = readCities(); edited();});
+      wrap.appendChild(l); cityBoxes.push(cb); mine.push(cb);
+    });
+    all.addEventListener("change", function(){
+      mine.forEach(function(cb){cb.checked = all.checked;});
+      fs.cities = readCities(); edited();
+    });
+    prefAll.push({all: all, boxes: mine});
+    box.appendChild(wrap);
+  });
+  if (!cityBoxes.length) box.appendChild(el("div", "区市の情報がある案件がありません。", "empty"));
+  var pay = document.getElementById("f-pay");
+  PAY_TYPES.forEach(function(t){
+    var row = el("div", null, "payrow"); row.appendChild(el("b", WT[t]));
+    var o = {};
+    [["h", "実質時給 ≥", 1000], ["t", "総額 ≥", 5000]].forEach(function(f){
+      var l = el("label"), i = el("input"); i.type = "number"; i.min = "0"; i.step = String(f[2]); i.inputMode = "numeric";
+      l.appendChild(document.createTextNode(f[1] + " ")); l.appendChild(i); row.appendChild(l);
+      i.addEventListener("input", function(){fs.pay[t][f[0]] = numOrNull(i.value); edited();});
+      o[f[0]] = i;
+    });
+    payInputs[t] = o; pay.appendChild(row);
+  });
+}
+function readCities(){return cityBoxes.filter(function(cb){return cb.checked;}).map(function(cb){return cb.value;});}
+function applyState(){
+  document.getElementById("f-passed").checked = fs.passed;
+  document.getElementById("f-future").checked = fs.future;
+  var known = Array.from(sel.options).some(function(o){return o.value === fs.site;});
+  sel.value = known ? fs.site : ""; fs.site = sel.value;
+  document.getElementById("f-q").value = fs.q;
+  var have = cityBoxes.map(function(cb){return cb.value;});
+  fs.cities = fs.cities.filter(function(c){return have.indexOf(c) >= 0;});
+  cityBoxes.forEach(function(cb){cb.checked = fs.cities.indexOf(cb.value) >= 0;});
+  PAY_TYPES.forEach(function(t){
+    ["h", "t"].forEach(function(k){var v = fs.pay[t][k]; payInputs[t][k].value = v == null ? "" : String(v);});
+  });
+}
+function syncPrefAll(){
+  prefAll.forEach(function(p){p.all.checked = p.boxes.every(function(cb){return cb.checked;});});
+  var n = fs.cities.length;
+  document.getElementById("d-cities-sum").textContent = "区市" + (n ? "（" + n + " 件選択中）" : "（すべて）");
+}
+function payOk(j){
+  var f = fs.pay[j.work_type];
+  if (!f || (f.h == null && f.t == null)) return true;
+  var conds = [[f.h, j.effective_hourly], [f.t, j.total_pay]].filter(function(c){return c[0] != null;});
+  // 値のある条件のうち、どれかを満たす・どれかが不明なら残す。全部が下限未満のときだけ除外
+  return conds.some(function(c){return c[1] == null || c[1] >= c[0];});
+}
+function refreshSaved(selected){
+  var s = document.getElementById("v-list"); s.textContent = "";
+  var o0 = el("option", "保存した検索"); o0.value = ""; s.appendChild(o0);
+  Object.keys(saved).sort().forEach(function(n){var o = el("option", n); o.value = n; s.appendChild(o);});
+  s.value = selected && saved[selected] ? selected : "";
+}
 function drawJobs(){
   var t = document.getElementById("t-jobs");
-  var onlyPassed = document.getElementById("f-passed").checked;
-  var onlyFuture = document.getElementById("f-future").checked;
-  var site = sel.value, q = document.getElementById("f-q").value.trim().toLowerCase();
+  fs.passed = document.getElementById("f-passed").checked;
+  fs.future = document.getElementById("f-future").checked;
+  fs.site = sel.value; fs.q = document.getElementById("f-q").value;
+  lsSet(LAST_KEY, fs);
+  syncPrefAll();
+  var onlyPassed = fs.passed, onlyFuture = fs.future;
+  var site = fs.site, q = fs.q.trim().toLowerCase();
   var rows = D.jobs.filter(function(j){
     if (onlyPassed && !j.passed) return false;
     if (onlyFuture && j.date && j.date < today) return false;
     if (site && j.site !== site) return false;
+    if (fs.cities.length && fs.cities.indexOf(cityKey(j)) < 0) return false;
+    if (!payOk(j)) return false;
     return !q || jobText(j).indexOf(q) >= 0;
   }).sort(sorter(JOB_COLS, jobState));
   head(t, JOB_COLS, jobState, drawJobs);
@@ -286,7 +433,30 @@ function drawJobs(){
   document.getElementById("count").textContent = rows.length + " / " + D.jobs.length + " 件を表示";
 }
 ["f-passed", "f-future", "f-site", "f-q"].forEach(function(id){
-  document.getElementById(id).addEventListener(id === "f-q" ? "input" : "change", drawJobs);
+  document.getElementById(id).addEventListener(id === "f-q" ? "input" : "change", edited);
+});
+buildFilters(); applyState(); refreshSaved("");
+document.getElementById("v-save").addEventListener("click", function(){
+  var n = document.getElementById("v-name").value.trim();
+  if (!n) return;
+  saved[n] = JSON.parse(JSON.stringify(fs));
+  var ok = lsSet(SAVED_KEY, saved); refreshSaved(n);
+  document.getElementById("v-msg").textContent = ok ? "" : "この端末では保存できません";
+});
+document.getElementById("v-list").addEventListener("change", function(){
+  var n = this.value;
+  if (!n || !saved[n]) return;
+  fs = normState(saved[n]); document.getElementById("v-name").value = n; applyState(); drawJobs();
+});
+document.getElementById("v-del").addEventListener("click", function(){
+  var n = document.getElementById("v-list").value;
+  if (!n) return;
+  delete saved[n];
+  document.getElementById("v-msg").textContent = lsSet(SAVED_KEY, saved) ? "" : "この端末では保存できません";
+  refreshSaved("");
+});
+document.getElementById("v-reset").addEventListener("click", function(){
+  fs = defaultState(); applyState(); refreshSaved(""); drawJobs();
 });
 
 // 勤務プラン

@@ -43,7 +43,7 @@ Python の CLI `spotjobs`。`uv run python -m spotjobs run` を 1 回実行す�
   - `duties`：`preferred`（当たれば `weight` を加点）、`allowed`・`ng`、`max_patients`、`ambulance_max`、`sleep_expected`
   - `ng_keywords.values[]`、`ng_facilities.values[]`、`score_threshold`
   - `planning`：`facility_penalty_yen`、`known_facilities[]`（既に勤務している施設。数に入れない）、`min_gap_same_city_min`、`min_gap_other_min`、`preferred_bonus_yen`（優先業務の案件を、給与にこの額を足したものとして比べる。出力の pay は実際の給与のまま。0 で無効）
-- `config/app.json`：`output_dir`（既定 `output`）、`csv_columns[]`（列の順番）、`chromium_path`、`headless`、`llm_model`、`llm_backend`（`anthropic` / `agy`）、`agy_model`・`agy_effort`・`agy_timeout_sec`（agy 使用時）
+- `config/app.json`：`output_dir`（既定 `output`）、`csv_columns[]`（列の順番）、`chromium_path`、`headless`、`llm_model`、`llm_backend`（`anthropic` / `agy`）、`agy_model`・`agy_effort`・`agy_timeout_sec`（agy 使用時）、`report_prefectures[]`（report.html に出す都道府県。空なら全件。読み取れない案件は隠す）、`report_pay_filters`（report.html の金額欄の初期値。勤務形態ごとに `min_hourly`・`min_total`）
 - `secrets/credentials.env`：ログイン ID とパスワード。gitignore の対象にする。python-dotenv で読む。
 - `output/`：出力の JSON と CSV。個人の勤務条件が分かるので gitignore の対象にする。
 - `state/`：サイトごとの storage_state、ログインに失敗したときのスクリーンショット、取得済み URL。gitignore の対象にする。
@@ -59,7 +59,7 @@ Python の CLI `spotjobs`。`uv run python -m spotjobs run` を 1 回実行す�
   - 解法：使う施設集合を決めて重み付き区間スケジューリング（DP）で解き、施設の追加・削除・入れ替えの局所探索で改善が止まるまで回す（厳密解ではない）。
   - 出力：`plan.json`（型を保つ）と `plan.csv`（BOM 付き UTF-8、1 行 1 勤務、日付順。列は date, start, end, facility, city, pay, url, preferred, new_facility）。`plan.json` の各勤務にも `preferred`（優先業務か）を出す。
 - **sink**：書き出す先を差し替えられるように、`Sink` の小さなインターフェースにする。今は `JsonSink` と `CsvSink` を実装する。後で GAS の Web アプリに同じ JSON を POST する `GasSink` などを足せるようにする。
-  - **`output/report.html`**（`sink.write_html`）：閲覧用。`jobs.json` 全件と plan を `<script type="application/json">` に埋め込み、インライン JS で描画する。`<` を `\u003c` に直して script 注入を防ぎ、表示は textContent のみ。
+  - **`output/report.html`**（`sink.write_html`）：閲覧用。`jobs.json` 全件と plan を `<script type="application/json">` に埋め込み、インライン JS で描画する。`<` を `\u003c` に直して script 注入を防ぎ、表示は textContent のみ。案件一覧は区市（折りたたみのチェックボックス）と勤務形態ごとの金額（実質時給 ≥ または総額 ≥）で絞り込め、最後の状態と名前付きの保存を localStorage（端末ごと）に持つ。
   - **正本は `output/jobs.json`**：全件の累積。案件 URL を主キーにし、既にある案件は更新、無ければ追加する。次の実行では、ここから前回までの結果を読む。形は次のとおり。
     ```json
     { "schema_version": 1, "generated_at": "2026-12-10T08:00:00+09:00",

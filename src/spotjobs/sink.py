@@ -3,6 +3,7 @@
 import csv
 import json
 import os
+import re
 import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -141,9 +142,28 @@ def write_plan(output_dir, plan: dict) -> None:
     _atomic_write(d / "plan.csv", buf.getvalue(), "utf-8-sig")
 
 
+PREFECTURES = (
+    "北海道 青森県 岩手県 宮城県 秋田県 山形県 福島県 茨城県 栃木県 群馬県 埼玉県 千葉県 東京都 神奈川県 新潟県 富山県 石川県 福井県 山梨県 長野県 "
+    "岐阜県 静岡県 愛知県 三重県 滋賀県 京都府 大阪府 兵庫県 奈良県 和歌山県 鳥取県 島根県 岡山県 広島県 山口県 徳島県 香川県 愛媛県 高知県 "
+    "福岡県 佐賀県 長崎県 熊本県 大分県 宮崎県 鹿児島県 沖縄県"
+).split()
+_POSTAL_RE = re.compile(r"^\s*(?:〒\s*)?\d{3}[-ー−‐]?\d{4}\s*")
+
+
+def _prefecture(e: dict) -> str | None:
+    """都道府県。area、無ければ address の先頭が 47 都道府県のどれかに一致したもの。読めなければ None。"""
+    for key in ("area", "address"):
+        v = _POSTAL_RE.sub("", (e.get(key) or "").strip()).strip()
+        for p in PREFECTURES:
+            if v.startswith(p):
+                return p
+    return None
+
+
 def _report_job(j: dict) -> dict:
     e = j.get("extracted") or {}
     eff = jobmath.effective_hourly(e)
+    minutes = jobmath.work_minutes(e.get("start_time"), e.get("end_time"))
     return {
         "url": j.get("url"), "site": j.get("site"), "passed": bool(j.get("passed")), "score": j.get("score"),
         "reasons": [{"kind": r.get("kind"), "criterion": r.get("criterion"), "detail": r.get("detail")}
@@ -152,17 +172,25 @@ def _report_job(j: dict) -> dict:
         "work_type": e.get("work_type"), "hourly_pay": e.get("hourly_pay"), "daily_pay": e.get("daily_pay"),
         "effective_hourly": round(eff[0]) if eff else None,
         "facility": e.get("facility_name"), "area": e.get("area"),
+        "prefecture": _prefecture(e), "city": e.get("city"), "total_pay": jobmath.total_pay(e, minutes),
         "specialties": e.get("specialties") or [], "duties": e.get("duties") or [],
         "evidence": e.get("evidence"),
     }
 
 
-def write_html(output_dir, jobs: list[dict], plan: dict) -> None:
-    """report.html（単一ファイル・外部リソース無し）を作り直す。データは JSON として埋め込む。"""
+def write_html(output_dir, jobs: list[dict], plan: dict, report_cfg: dict | None = None) -> None:
+    """report.html（単一ファイル・外部リソース無し）を作り直す。データは JSON として埋め込む。
+    report_cfg: prefectures（空なら全件。指定時は都道府県が読めない案件も隠す）、pay_filters（金額欄の初期値）。"""
+    cfg = report_cfg or {}
+    prefs = list(cfg.get("prefectures") or [])
+    rows = [_report_job(j) for j in jobs]
+    if prefs:
+        rows = [r for r in rows if r["prefecture"] in prefs]
     data = {
         "generated_at": now_iso(),
         "today": datetime.now(JST).date().isoformat(),
-        "jobs": [_report_job(j) for j in jobs],
+        "jobs": rows,
+        "config": {"prefectures": prefs, "pay_filters": cfg.get("pay_filters") or {}},
         "plan": {k: plan.get(k) for k in ("total_pay", "new_facility_count", "days")},
     }
     # 案件本文由来の文字列が </script> や <!-- で script を抜けないようにする

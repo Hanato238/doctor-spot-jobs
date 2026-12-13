@@ -122,3 +122,51 @@ def test_write_html_embeds_data_safely(tmp_path):
     assert doc["jobs"][0]["effective_hourly"] == 12000
     assert doc["plan"]["total_pay"] == 96000 and len(doc["plan"]["days"]) == 1
     assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_report_job_prefecture_and_total_pay():
+    from spotjobs.sink import _report_job
+
+    a = _report_job(job("u1", 1, True, area="東京都北区", address="神奈川県横浜市"))
+    assert a["prefecture"] == "東京都"
+    b = _report_job(job("u2", 1, True, area=None, address="神奈川県横浜市中区1-1"))
+    assert b["prefecture"] == "神奈川県"
+    c = _report_job(job("u3", 1, True, area=None, address=None))
+    assert c["prefecture"] is None
+    # 時給 × 時間（8h）、日給があれば日給
+    d = _report_job(job("u4", 1, True, hourly_pay=12000, start_time="09:00", end_time="17:00"))
+    assert d["total_pay"] == 96000
+    e = _report_job(job("u5", 1, True, hourly_pay=None, daily_pay=50000))
+    assert e["total_pay"] == 50000
+    assert _report_job(job("u6", 1, True))["total_pay"] is None
+
+
+def test_write_html_prefecture_filter_and_config(tmp_path):
+    from spotjobs.sink import write_html
+
+    jobs = [job("u1", 1, True, area="東京都港区", city="港区"), job("u2", 1, True, area="大阪府大阪市"),
+            job("u3", 1, True, area=None, address=None)]
+    plan = {"total_pay": 0, "new_facility_count": 0, "days": []}
+    cfg = {"prefectures": ["東京都"], "pay_filters": {"day": {"min_hourly": 10000}}}
+    write_html(tmp_path, jobs, plan, cfg)
+    doc = _embedded((tmp_path / "report.html").read_text(encoding="utf-8"))
+    assert [j["url"] for j in doc["jobs"]] == ["u1"]
+    assert doc["jobs"][0]["city"] == "港区"
+    assert doc["config"] == {"prefectures": ["東京都"], "pay_filters": {"day": {"min_hourly": 10000}}}
+    # 空なら全件
+    write_html(tmp_path, jobs, plan, {"prefectures": []})
+    doc = _embedded((tmp_path / "report.html").read_text(encoding="utf-8"))
+    assert len(doc["jobs"]) == 3 and doc["config"] == {"prefectures": [], "pay_filters": {}}
+    write_html(tmp_path, jobs, plan)
+    assert len(_embedded((tmp_path / "report.html").read_text(encoding="utf-8"))["jobs"]) == 3
+
+
+def test_prefecture_list_match():
+    from spotjobs.sink import _prefecture
+
+    assert _prefecture({"area": "太宰府市", "address": "福岡県太宰府市1-1"}) == "福岡県"
+    assert _prefecture({"area": "太宰府市"}) is None
+    assert _prefecture({"address": "〒123-4567 東京都足立区1-1"}) == "東京都"
+    assert _prefecture({"address": "  1234567 神奈川県川崎市"}) == "神奈川県"
+    assert _prefecture({"area": "京都府京都市"}) == "京都府"
+    assert _prefecture({"area": "東京", "address": None}) is None

@@ -132,13 +132,17 @@ def cmd_run(args, cfg) -> int:
             sink.CsvSink(app["output_dir"], app["csv_columns"]).write(records)
         p = _make_plan(sink.load_jobs(app["output_dir"]), criteria)
         sink.write_plan(app["output_dir"], p)
-        sink.write_html(app["output_dir"], sink.load_jobs(app["output_dir"]), p)
+        sink.write_html(app["output_dir"], sink.load_jobs(app["output_dir"]), p, _report_cfg(app))
     summary["records"] = len(records)
     summary["passed"] = sum(1 for r in records if r["passed"])
     summary.update(usage)
     summary.update(_plan_summary(p))
     print("summary: " + " ".join(f"{k}={v}" for k, v in summary.items()), file=sys.stderr)
     return 0
+
+
+def _report_cfg(app: dict) -> dict:
+    return {"prefectures": app.get("report_prefectures", []), "pay_filters": app.get("report_pay_filters", {})}
 
 
 def _make_plan(jobs: list[dict], criteria: dict) -> dict:
@@ -159,7 +163,7 @@ def cmd_plan(args, cfg) -> int:
         print(json.dumps(p, ensure_ascii=False, indent=2))
     else:
         sink.write_plan(app["output_dir"], p)
-        sink.write_html(app["output_dir"], sink.load_jobs(app["output_dir"]), p)
+        sink.write_html(app["output_dir"], sink.load_jobs(app["output_dir"]), p, _report_cfg(app))
     print("summary: " + " ".join(f"{k}={v}" for k, v in _plan_summary(p).items()), file=sys.stderr)
     return 0
 
