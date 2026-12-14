@@ -9,16 +9,24 @@
         "id_selector": "#login_id",
         "password_selector": "#password",
         "submit_selector": "form[action=\"/doctors/sessions/create\"] input[type=\"submit\"]",
-        "logged_in_selector": "",
+        "logged_in_selector": "a[href=\"/doctors/sessions/delete\"]",
+        "two_factor": {
+          "url": "https://medical.medrt.com/doctors/sessions/two_factor",
+          "code_selector": "#two_factor_code",
+          "remember_selector": "#remember_device",
+          "submit_selector": "form[action=\"/doctors/sessions/two_factor_verify\"] input[type=\"submit\"]"
+        },
         "credential_env": {
           "id": "MRT_LOGIN_ID",
           "password": "MRT_PASSWORD"
         }
       },
-      "search_urls": [],
-      "list_item_selector": "",
-      "detail_link_selector": "",
-      "next_page_selector": "",
+      "search_urls": [
+        "https://medical.medrt.com/doctors/doctor_spots?s%5Bprefecture_ids%5D%5B%5D=13&s%5Bprefecture_ids%5D%5B%5D=14"
+      ],
+      "list_item_selector": "table.mrt-table tbody tr",
+      "detail_link_selector": "a[href^=\"/doctors/doctor_spots/\"]",
+      "next_page_selector": "a.page-link[rel=\"next\"]",
       "max_pages": 3,
       "drop_query_params": [],
       "min_interval_sec": 5

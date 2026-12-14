@@ -22,14 +22,14 @@ Python の CLI `spotjobs`。`uv run python -m spotjobs run` を 1 回実行す�
 - **LLM**：Anthropic SDK を使う。`ANTHROPIC_API_KEY` は base.yml が渡す。モデルは `config/app.json` の `llm_model` で指定する（既定は `claude-haiku-5-5`。抽出は定型なので安いモデルで足りる。精度が足りなければ `claude-sonnet-5-5` に上げる）。`llm_backend` が `agy`（既定は `anthropic`）なら、Anthropic SDK の代わりに agy CLI（`extract.AgyClient`）で抽出する。`agy_model`（空なら agy の既定）・`agy_effort`・`agy_timeout_sec` で調整し、事前に `agy` を一度対話で起動してログインしておく。
 
 ## 外部サービス
-- **求人サイト**：MRT、エムスリーキャリアエージェンシー。ほかのサイトも後で追加する。いずれもログインしないと案件が見えない。二段階認証は無い。
+- **求人サイト**：MRT、エムスリーキャリアエージェンシー。ほかのサイトも後で追加する。いずれもログインしないと案件が見えない。MRT だけメールの確認コード（6 桁、10 分有効）による二段階認証がある。初回と「デバイスを記憶」の期限切れのときは、本人が `scripts/inspect_page.py --login mrt` のあと 10 分以内に `--2fa mrt <コード>` を実行して `state/mrt.json` を作り直す（定期実行ではコードを入れず、コード画面で止まったら MRT を飛ばす）。
 - **出力**：外部サービスには書かない。JSON と CSV をコンテナ内（プロジェクトの `output/`、ホストからも見える）に置く。
 - **Claude API**：抽出に使う。送るのは案件ページの本文だけで、ログイン情報は送らない。
 
 ## 設定（すべて JSON の変数。コードに条件を直書きしない）
 - `config/sites.json`：対象サイトの一覧。1 件ごとに次の項目を持つ。
   - `id`、`name`、`enabled`
-  - `login`：`url`、`id_selector`、`password_selector`、`submit_selector`、`logged_in_selector`、`credential_env`（例：`{"id": "MRT_LOGIN_ID", "password": "MRT_PASSWORD"}`）
+  - `login`：`url`、`id_selector`、`password_selector`、`submit_selector`、`logged_in_selector`、`credential_env`（例：`{"id": "MRT_LOGIN_ID", "password": "MRT_PASSWORD"}`）、`two_factor`（任意。`url`、`code_selector`、`remember_selector`、`submit_selector`。`inspect_page.py --2fa` だけが使う）
   - `search_urls[]`、`list_item_selector`、`detail_link_selector`、`next_page_selector`（任意。次ページへのリンク。空なら 1 ページだけ）、`max_pages`、`min_interval_sec`
   - `drop_query_params[]`（任意。詳細 URL から除くクエリパラメータ名。同じ案件の二重記録を防ぐ。取得済み URL の比較にも同じ除去をかける）
 

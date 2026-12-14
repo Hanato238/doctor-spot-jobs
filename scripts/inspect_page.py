@@ -3,6 +3,8 @@
 使い方:
   uv run python scripts/inspect_page.py              各サイトのログイン画面を開くだけ
   uv run python scripts/inspect_page.py --login ID   そのサイトにログインし、ログイン後のページを保存する
+  uv run python scripts/inspect_page.py --2fa ID CODE  --login のあと、メールで届いた確認コードを入れて
+                                                     「このデバイスを記憶」付きでログイン状態を保存する
   uv run python scripts/inspect_page.py --site ID [URL ...]  state/<ID>.json のログイン状態で URL（省略時は search_urls の先頭）を開く
 
 ログイン以外の入力・クリックはしない。入力欄の値は保存しない。ID とパスワードは表示しない。
@@ -58,6 +60,22 @@ def main(argv):
             time.sleep(5)
             ctx.storage_state(path=str(STATE / f"{site['id']}.json"))
             dump(page, f"{site['id']}-after-login")
+            return
+        if argv[:1] == ["--2fa"]:
+            site = next(s for s in SITES if s["id"] == argv[1])
+            tf = site["login"]["two_factor"]
+            state = STATE / f"{site['id']}.json"
+            ctx = browser.new_context(storage_state=str(state))
+            page = ctx.new_page()
+            page.goto(tf["url"], wait_until="load", timeout=60000)
+            page.fill(tf["code_selector"], argv[2])
+            if tf.get("remember_selector"):
+                page.check(tf["remember_selector"])
+            page.click(tf["submit_selector"])
+            page.wait_for_load_state("load", timeout=60000)
+            time.sleep(5)
+            ctx.storage_state(path=str(state))
+            dump(page, f"{site['id']}-after-2fa")
             return
         site_id = None
         if argv[:1] == ["--site"]:
