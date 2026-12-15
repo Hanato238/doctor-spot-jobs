@@ -22,12 +22,12 @@
         }
       },
       "search_urls": [
-        "https://medical.medrt.com/doctors/doctor_spots?s%5Bprefecture_ids%5D%5B%5D=13&s%5Bprefecture_ids%5D%5B%5D=14"
+        "https://medical.medrt.com/doctors/doctor_spots?s%5Bprefecture_ids%5D%5B%5D=13&s%5Bprefecture_ids%5D%5B%5D=14&s%5Bcreated_date%5D=1"
       ],
       "list_item_selector": "table.mrt-table tbody tr",
       "detail_link_selector": "a[href^=\"/doctors/doctor_spots/\"]",
       "next_page_selector": "a.page-link[rel=\"next\"]",
-      "max_pages": 3,
+      "max_pages": 6,
       "drop_query_params": [],
       "min_interval_sec": 5
     },
