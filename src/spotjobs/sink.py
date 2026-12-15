@@ -190,7 +190,8 @@ def write_html(output_dir, jobs: list[dict], plan: dict, report_cfg: dict | None
         "generated_at": now_iso(),
         "today": datetime.now(JST).date().isoformat(),
         "jobs": rows,
-        "config": {"prefectures": prefs, "pay_filters": cfg.get("pay_filters") or {}},
+        "config": {"prefectures": prefs, "pay_filters": cfg.get("pay_filters") or {},
+                   "crawl": cfg.get("crawl") or [], "criteria": cfg.get("criteria") or {}},
         "plan": {k: plan.get(k) for k in ("total_pay", "new_facility_count", "days")},
     }
     # 案件本文由来の文字列が </script> や <!-- で script を抜けないようにする

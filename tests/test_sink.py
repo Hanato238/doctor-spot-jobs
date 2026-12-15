@@ -152,11 +152,11 @@ def test_write_html_prefecture_filter_and_config(tmp_path):
     doc = _embedded((tmp_path / "report.html").read_text(encoding="utf-8"))
     assert [j["url"] for j in doc["jobs"]] == ["u1"]
     assert doc["jobs"][0]["city"] == "港区"
-    assert doc["config"] == {"prefectures": ["東京都"], "pay_filters": {"day": {"min_hourly": 10000}}}
+    assert doc["config"] == {"prefectures": ["東京都"], "pay_filters": {"day": {"min_hourly": 10000}}, "crawl": [], "criteria": {}}
     # 空なら全件
     write_html(tmp_path, jobs, plan, {"prefectures": []})
     doc = _embedded((tmp_path / "report.html").read_text(encoding="utf-8"))
-    assert len(doc["jobs"]) == 3 and doc["config"] == {"prefectures": [], "pay_filters": {}}
+    assert len(doc["jobs"]) == 3 and doc["config"] == {"prefectures": [], "pay_filters": {}, "crawl": [], "criteria": {}}
     write_html(tmp_path, jobs, plan)
     assert len(_embedded((tmp_path / "report.html").read_text(encoding="utf-8"))["jobs"]) == 3
 
@@ -170,3 +170,20 @@ def test_prefecture_list_match():
     assert _prefecture({"address": "  1234567 神奈川県川崎市"}) == "神奈川県"
     assert _prefecture({"area": "京都府京都市"}) == "京都府"
     assert _prefecture({"area": "東京", "address": None}) is None
+
+
+def test_write_html_embeds_crawl_and_criteria_without_secrets(tmp_path):
+    from spotjobs import cli
+    from spotjobs.sink import write_html
+
+    site = {"id": "s", "name": "S", "enabled": True, "search_label": "東京", "search_urls": ["https://x/"],
+            "max_pages": 2, "min_interval_sec": 3, "login": {"url": "https://x/login", "credential_env": {"id": "S_ID", "password": "S_PW"}}}
+    off = dict(site, id="o", name="Off", enabled=False)
+    cfg = {"app": {}, "sites": [site, off], "criteria": {"pay": {"mode": "required", "weight": 1, "min_hourly": 10000}}}
+    rc = cli._report_cfg(cfg)
+    write_html(tmp_path, [], {"total_pay": 0, "new_facility_count": 0, "days": []}, rc)
+    html = (tmp_path / "report.html").read_text(encoding="utf-8")
+    doc = _embedded(html)
+    assert doc["config"]["criteria"]["pay"]["min_hourly"] == 10000
+    assert doc["config"]["crawl"] == [{"name": "S", "search_label": "東京", "search_urls": ["https://x/"], "max_pages": 2, "min_interval_sec": 3}]
+    assert "credential_env" not in html and "S_PW" not in html and "login" not in json.dumps(doc["config"]["crawl"])

@@ -31,6 +31,7 @@ Python の CLI `spotjobs`。`uv run python -m spotjobs run` を 1 回実行す�
   - `id`、`name`、`enabled`
   - `login`：`url`、`id_selector`、`password_selector`、`submit_selector`、`logged_in_selector`、`credential_env`（例：`{"id": "MRT_LOGIN_ID", "password": "MRT_PASSWORD"}`）、`two_factor`（任意。`url`、`code_selector`、`remember_selector`、`submit_selector`。`inspect_page.py --2fa` だけが使う）
   - `search_urls[]`、`list_item_selector`、`detail_link_selector`、`next_page_selector`（任意。次ページへのリンク。空なら 1 ページだけ）、`max_pages`、`min_interval_sec`
+  - `search_label`（任意。巡回条件の人が読む説明。report.html の ⚙（巡回・足切りの条件、読み取り専用）に出す。URL は畳んで併記）
   - `drop_query_params[]`（任意。詳細 URL から除くクエリパラメータ名。同じ案件の二重記録を防ぐ。取得済み URL の比較にも同じ除去をかける）
 
   サイトを追加するときは、ここに 1 件追記し、`secrets/credentials.env` に 2 行足すだけで済むようにする。
