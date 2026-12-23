@@ -11,3 +11,6 @@ output/
 .claude/handoff.prev.md
 .venv/
 __pycache__/
+
+# 設定の依頼と結果（運用のやりとり。台帳はホストの supervisor/config-requests/ledger.json）
+.agents/requests/
