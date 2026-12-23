@@ -1,12 +1,60 @@
 {
   "model": "opus",
   "allowManagedHooksOnly": true,
+  "allowManagedMcpServersOnly": true,
+  "allowedMcpServers": [
+    {
+      "serverName": "filesystem"
+    },
+    {
+      "serverName": "memory"
+    },
+    {
+      "serverName": "sequential-thinking"
+    },
+    {
+      "serverName": "fetch"
+    },
+    {
+      "serverName": "git"
+    },
+    {
+      "serverName": "agy-bridge"
+    },
+    {
+      "serverName": "todoist"
+    },
+    {
+      "serverName": "playwright"
+    },
+    {
+      "serverName": "github"
+    },
+    {
+      "serverName": "clasp"
+    }
+  ],
+  "enabledMcpjsonServers": [
+    "filesystem",
+    "memory",
+    "sequential-thinking",
+    "fetch",
+    "git",
+    "agy-bridge",
+    "todoist",
+    "playwright",
+    "github",
+    "clasp"
+  ],
   "sandbox": {
     "enabled": true,
     "failIfUnavailable": false,
     "allowUnsandboxedCommands": false,
     "enableWeakerNestedSandbox": true,
-    "excludedCommands": ["orca", "orca *"],
+    "excludedCommands": [
+      "orca",
+      "orca *"
+    ],
     "network": {
       "strictAllowlist": true,
       "allowedDomains": []
@@ -23,11 +71,46 @@
     },
     "credentials": {
       "envVars": [
-        { "name": "GITHUB_MCP_PAT", "mode": "deny" },
-        { "name": "GITHUB_PERSONAL_ACCESS_TOKEN", "mode": "deny" },
-        { "name": "ANTHROPIC_API_KEY", "mode": "deny" },
-        { "name": "ANTIGRAVITY_API_KEY", "mode": "deny" },
-        { "name": "GH_TOKEN", "mode": "deny" }
+        {
+          "name": "GITHUB_MCP_PAT",
+          "mode": "deny"
+        },
+        {
+          "name": "GITHUB_PERSONAL_ACCESS_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "ANTHROPIC_API_KEY",
+          "mode": "deny"
+        },
+        {
+          "name": "ANTIGRAVITY_API_KEY",
+          "mode": "deny"
+        },
+        {
+          "name": "GH_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "GITHUB_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "TODOIST_API_KEY",
+          "mode": "deny"
+        },
+        {
+          "name": "GWS_MCP_CLIENT_ID",
+          "mode": "deny"
+        },
+        {
+          "name": "GWS_MCP_CLIENT_SECRET",
+          "mode": "deny"
+        },
+        {
+          "name": "CONTEXT7_API_KEY",
+          "mode": "deny"
+        }
       ]
     }
   }
