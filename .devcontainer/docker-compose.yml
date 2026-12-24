@@ -36,6 +36,8 @@ services:
       - ..:/workspace:cached
       - .:/workspace/.devcontainer:ro
       - ../.mcp.json:/workspace/.mcp.json:ro
+      # agy の MCP。.mcp.json と同じく workspace の .container/mcp/render.mjs が生成する（コンテナでは書かせない）。
+      - ../.agents/mcp_config.json:/workspace/.agents/mcp_config.json:ro
       # プロジェクト固有の managed settings（権限・sandbox。ユーザー・プロジェクト設定では緩められない）。
       # 共通のプラグイン・hook は base.yml が managed-settings.d/ に重ねる。変えたら再起動だけで反映される。
       - ./managed-settings.json:/etc/claude-code/managed-settings.json:ro

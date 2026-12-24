@@ -1,0 +1,65 @@
+{
+  "availability": {
+    "mode": "required",
+    "weight": 0,
+    "weekdays": ["mon", "tue", "wed", "sat", "sun"],
+    "holidays": true,
+    "time_ranges": [],
+    "available_dates": [],
+    "ng_dates": []
+  },
+  "work_types": {
+    "mode": "required",
+    "weight": 0,
+    "allowed": ["day", "night_duty"]
+  },
+  "pay": {
+    "mode": "required",
+    "weight": 0,
+    "min_hourly": null,
+    "min_daily": null,
+    "ng_hourly_at_or_below": 8000,
+    "transport_required": false
+  },
+  "location": {
+    "mode": "required",
+    "weight": 0,
+    "areas": ["東京都", "神奈川県"],
+    "max_travel_min": null
+  },
+  "specialties": {
+    "mode": "required",
+    "weight": 0,
+    "allowed": [],
+    "ng": [],
+    "ng_requires_specialist": true
+  },
+  "duties": {
+    "mode": "required",
+    "weight": 3,
+    "preferred": ["救急", "内視鏡", "透析", "コンタクト"],
+    "allowed": [],
+    "ng": [],
+    "max_patients": null,
+    "ambulance_max": null,
+    "sleep_expected": null
+  },
+  "ng_keywords": {
+    "mode": "required",
+    "weight": 0,
+    "values": []
+  },
+  "ng_facilities": {
+    "mode": "required",
+    "weight": 0,
+    "values": []
+  },
+  "score_threshold": 0,
+  "planning": {
+    "facility_penalty_yen": 20000,
+    "known_facilities": [],
+    "min_gap_same_city_min": 30,
+    "min_gap_other_min": 60,
+    "preferred_bonus_yen": 10000
+  }
+}

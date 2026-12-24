@@ -4,10 +4,13 @@ state/
 # 出力の CSV は個人の勤務条件が分かるので公開しない
 output/
 # 個人環境のパスやローカル専用の設定を含むので公開しない
-mcp_config.json
+/mcp_config.json
 .claude/settings.local.json
 # 引き継ぎメモはセッション間の作業用なので公開しない
 .claude/handoff.md
 .claude/handoff.prev.md
 .venv/
 __pycache__/
+
+# 設定の依頼と結果（運用のやりとり。台帳はホストの supervisor/config-requests/ledger.json）
+.agents/requests/

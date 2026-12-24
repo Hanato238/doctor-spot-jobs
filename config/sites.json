@@ -1,0 +1,100 @@
+{
+  "sites": [
+    {
+      "id": "mrt",
+      "name": "MRT",
+      "enabled": true,
+      "search_label": "東京・埼玉・神奈川・大阪・京都・奈良・愛知／当日掲載のみ",
+      "login": {
+        "url": "https://medical.medrt.com/doctors/sessions/new",
+        "id_selector": "#login_id",
+        "password_selector": "#password",
+        "submit_selector": "form[action=\"/doctors/sessions/create\"] input[type=\"submit\"]",
+        "logged_in_selector": "a[href=\"/doctors/sessions/delete\"]",
+        "two_factor": {
+          "url": "https://medical.medrt.com/doctors/sessions/two_factor",
+          "code_selector": "#two_factor_code",
+          "remember_selector": "#remember_device",
+          "submit_selector": "form[action=\"/doctors/sessions/two_factor_verify\"] input[type=\"submit\"]"
+        },
+        "credential_env": {
+          "id": "MRT_LOGIN_ID",
+          "password": "MRT_PASSWORD"
+        }
+      },
+      "search_urls": [
+        "https://medical.medrt.com/doctors/doctor_spots?s%5Bprefecture_ids%5D%5B%5D=13&s%5Bprefecture_ids%5D%5B%5D=11&s%5Bprefecture_ids%5D%5B%5D=14&s%5Bprefecture_ids%5D%5B%5D=27&s%5Bprefecture_ids%5D%5B%5D=26&s%5Bprefecture_ids%5D%5B%5D=29&s%5Bprefecture_ids%5D%5B%5D=23&s%5Bcreated_date%5D=1"
+      ],
+      "list_item_selector": "table.mrt-table tbody tr",
+      "detail_link_selector": "a[href^=\"/doctors/doctor_spots/\"]",
+      "next_page_selector": "a.page-link[rel=\"next\"]",
+      "max_pages": 6,
+      "drop_query_params": [],
+      "min_interval_sec": 5
+    },
+    {
+      "id": "m3career",
+      "name": "エムスリーキャリアエージェンシー",
+      "enabled": true,
+      "search_label": "東京・埼玉・神奈川・大阪・京都・奈良・愛知／非常勤（contract）",
+      "login": {
+        "url": "https://www.m3.com/login",
+        "id_selector": "#loginId",
+        "password_selector": "#password",
+        "submit_selector": "form[action=\"/login\"] button[type=\"submit\"]",
+        "logged_in_selector": "#atlas-logout",
+        "credential_env": {
+          "id": "M3CAREER_LOGIN_ID",
+          "password": "M3CAREER_PASSWORD"
+        }
+      },
+      "search_urls": [
+        "https://career.m3.com/recruits/prefecture/tokyo/contract",
+        "https://career.m3.com/recruits/prefecture/saitama/contract",
+        "https://career.m3.com/recruits/prefecture/kanagawa/contract",
+        "https://career.m3.com/recruits/prefecture/osaka/contract",
+        "https://career.m3.com/recruits/prefecture/kyoto/contract",
+        "https://career.m3.com/recruits/prefecture/nara/contract",
+        "https://career.m3.com/recruits/prefecture/aichi/contract"
+      ],
+      "list_item_selector": ".listItem--contract",
+      "detail_link_selector": "a.listItem__anchor",
+      "next_page_selector": "a.pageLink--next",
+      "max_pages": 3,
+      "drop_query_params": ["pf"],
+      "min_interval_sec": 5
+    },
+    {
+      "id": "plusmedic",
+      "name": "プラスメディック",
+      "enabled": true,
+      "search_label": "東京・埼玉・神奈川・大阪・京都・奈良・愛知",
+      "login": {
+        "url": "https://plus-medic.com/login",
+        "id_selector": "input[name=\"data[Doctor][email]\"]",
+        "password_selector": "input[name=\"data[Doctor][password]\"]",
+        "submit_selector": "form:has(input[name=\"data[Doctor][email]\"]) input[type=\"submit\"]",
+        "logged_in_selector": "a[href=\"/login/logout/\"]",
+        "credential_env": {
+          "id": "PLUSMEDIC_LOGIN_ID",
+          "password": "PLUSMEDIC_PASSWORD"
+        }
+      },
+      "search_urls": [
+        "https://plus-medic.com/spot/?address_cd=13",
+        "https://plus-medic.com/spot/?address_cd=11",
+        "https://plus-medic.com/spot/?address_cd=14",
+        "https://plus-medic.com/spot/?address_cd=27",
+        "https://plus-medic.com/spot/?address_cd=26",
+        "https://plus-medic.com/spot/?address_cd=29",
+        "https://plus-medic.com/spot/?address_cd=23"
+      ],
+      "list_item_selector": "table.com-index-tbl tbody tr",
+      "detail_link_selector": "th a[href^=\"/spot/detail/\"]",
+      "next_page_selector": "li.nextpostslink a",
+      "max_pages": 3,
+      "drop_query_params": [],
+      "min_interval_sec": 5
+    }
+  ]
+}
